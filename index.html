@@ -1,0 +1,2738 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>מעבדת סידורים ופריסות של מנסרה משולשת</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: 'Rubik', sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    body {
+      background: linear-gradient(135deg, #f0f4ff 0%, #e0e7ff 50%, #f5f3ff 100%);
+      min-height: 100vh;
+      margin: 0;
+      color: #1e293b;
+    }
+    .poly-slot {
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .poly-slot.ghost:hover polygon {
+      stroke: #4f46e5;
+      stroke-width: 0.06;
+      stroke-dasharray: none;
+      fill: rgba(199, 210, 254, 0.88);
+    }
+    .poly-slot.filled:hover polygon {
+      filter: brightness(1.08);
+    }
+    .poly-slot.disconnected polygon {
+      stroke: #ef4444 !important;
+      stroke-width: 0.09 !important;
+      stroke-dasharray: none !important;
+    }
+    .poly-slot.duplicate polygon {
+      stroke: #f59e0b !important;
+      stroke-width: 0.09 !important;
+      stroke-dasharray: none !important;
+    }
+    .fade-in {
+      animation: fadeIn 0.3s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    #threeContainer canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      border-radius: 16px;
+      cursor: grab;
+    }
+    #threeContainer canvas:active {
+      cursor: grabbing;
+    }
+    @media print {
+      .no-print {
+        display: none !important;
+      }
+      body {
+        background: #ffffff !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        color: #000000 !important;
+      }
+      .max-w-7xl, #studentWelcomeModal, #confirmFinishModal {
+        display: none !important;
+      }
+      #summaryModal {
+        display: block !important;
+        position: static !important;
+        inset: auto !important;
+        background: #ffffff !important;
+        padding: 15px !important;
+        overflow: visible !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        height: auto !important;
+        max-height: none !important;
+        z-index: auto !important;
+      }
+      #summaryModal > div {
+        box-shadow: none !important;
+        border: none !important;
+        max-height: none !important;
+        height: auto !important;
+        overflow: visible !important;
+        padding: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+      }
+      #summaryModal .overflow-y-auto {
+        overflow: visible !important;
+        max-height: none !important;
+        height: auto !important;
+        border: 1px solid #cbd5e1 !important;
+      }
+      table {
+        page-break-inside: auto !important;
+        width: 100% !important;
+      }
+      tr {
+        page-break-inside: avoid !important;
+        page-break-after: auto !important;
+      }
+      img {
+        max-width: 90px !important;
+        page-break-inside: avoid !important;
+      }
+    }
+  </style>
+</head>
+<body class="p-3 sm:p-5">
+
+  <!-- ========================================================= -->
+  <!-- STUDENT ONBOARDING MODAL (Name & Class Questionnaire)     -->
+  <!-- ========================================================= -->
+  <div id="studentWelcomeModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl shadow-2xl border border-indigo-100 max-w-md w-full p-6 sm:p-8 fade-in">
+      <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center text-3xl mx-auto mb-4 shadow-lg">
+        🔺
+      </div>
+      <h2 class="text-xl sm:text-2xl font-extrabold text-slate-800 text-center mb-1">ברוכים הבאים למעבדת סידורים ופריסות של מנסרה משולשת!</h2>
+      <p class="text-xs sm:text-sm text-slate-500 text-center mb-6">מלאו את הפרטים שלכם כדי להתחיל בהתנסות ולתעד את הסידורים והפריסות בטבלה האישית.</p>
+
+      <form id="studentInfoForm" class="space-y-4">
+        <div>
+          <label for="studentNameInput" class="block text-sm font-bold text-slate-700 mb-1.5">שם התלמיד/ה:</label>
+          <input
+            id="studentNameInput"
+            type="text"
+            required
+            placeholder="שם"
+            class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-indigo-600 focus:outline-none text-slate-800 font-medium text-sm sm:text-base transition"
+          />
+        </div>
+
+        <div>
+          <label for="studentClassInput" class="block text-sm font-bold text-slate-700 mb-1.5">כיתה:</label>
+          <input
+            id="studentClassInput"
+            type="text"
+            required
+            placeholder="כיתה"
+            class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-indigo-600 focus:outline-none text-slate-800 font-medium text-sm sm:text-base transition"
+          />
+        </div>
+
+        <p id="studentFormError" class="hidden text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
+          נא להזין גם שם וגם כיתה כדי להתחיל.
+        </p>
+
+        <button
+          id="startActivityBtn"
+          type="submit"
+          class="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white font-extrabold text-base shadow-md hover:shadow-lg transition"
+        >
+          התחל בהתנסות 🚀
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- CONFIRM FINISH MODAL ("סיימתי, תודה!")                    -->
+  <!-- ========================================================= -->
+  <div id="confirmFinishModal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl shadow-2xl border border-indigo-100 max-w-md w-full p-6 sm:p-7 text-center fade-in">
+      <div id="confirmModalIcon" class="w-16 h-16 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center text-3xl mx-auto mb-4 shadow-sm">
+        💡
+      </div>
+      <h3 id="confirmModalTitle" class="text-xl font-extrabold text-slate-800 mb-2">
+        יש עדיין סידורים נוספים לבדוק!
+      </h3>
+      <p id="confirmModalBody" class="text-sm text-slate-600 leading-relaxed mb-6">
+        בדקתם בינתיים <strong id="confirmDiscoveredCount" class="text-indigo-600 font-extrabold">0</strong> סידורים שונים.<br/>יש עדיין סידורים נוספים שטרם בדקתם!
+      </p>
+
+      <div class="space-y-2.5">
+        <button
+          id="confirmKeepSearchingBtn"
+          type="button"
+          class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-sm transition"
+        >
+          אני רוצה לנסות עוד 🔍
+        </button>
+
+        <button
+          id="confirmFinishAnywayBtn"
+          type="button"
+          class="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition"
+        >
+          סיום ושמירת תוצאות 📥
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- END-OF-ACTIVITY SUMMARY MODAL                             -->
+  <!-- ========================================================= -->
+  <div id="summaryModal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+    <div class="bg-white rounded-3xl shadow-2xl border border-indigo-100 max-w-3xl w-full p-5 sm:p-7 my-auto fade-in max-h-[92vh] overflow-y-auto flex flex-col">
+      <div class="flex items-start justify-between gap-4 border-b border-slate-100 pb-4 mb-4">
+        <div>
+          <span class="inline-block px-3 py-1 rounded-full bg-indigo-100 text-indigo-700 text-xs font-extrabold mb-1">סיכום התנסות</span>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-slate-800">דוח תוצאות אישי בחקר סידורים ופריסות של מנסרה משולשת</h2>
+          <p id="summaryStudentDetails" class="text-sm text-slate-600 font-medium mt-0.5">תלמיד/ה: — | כיתה: —</p>
+        </div>
+        <button id="closeSummaryModalBtn" type="button" class="no-print p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-sm transition" title="סגור חלון">
+          ✕
+        </button>
+      </div>
+
+      <!-- Row 1 Scorecards: Predictions (Right vs Wrong) -->
+      <div class="grid grid-cols-3 gap-3 mb-3">
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-center">
+          <div class="text-xs font-bold text-slate-500 mb-0.5">סה"כ סידורים שנבדקו</div>
+          <div id="summaryTotalAttempts" class="text-2xl font-extrabold text-slate-800">0</div>
+        </div>
+        <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3 text-center">
+          <div class="text-xs font-bold text-emerald-700 mb-0.5">צדקתי ✅</div>
+          <div id="summaryRightCount" class="text-2xl font-extrabold text-emerald-600">0</div>
+        </div>
+        <div class="bg-rose-50 border border-rose-200 rounded-2xl p-3 text-center">
+          <div class="text-xs font-bold text-rose-700 mb-0.5">לא צדקתי ❌</div>
+          <div id="summaryWrongCount" class="text-2xl font-extrabold text-rose-600">0</div>
+        </div>
+      </div>
+
+      <!-- Row 2 Scorecards: Prism Net Groups (Closed vs Not Closed) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+        <div class="bg-indigo-50/80 border border-indigo-200 rounded-2xl p-3 flex items-center justify-center gap-2.5 px-4">
+          <span class="text-xs sm:text-sm font-extrabold text-indigo-900">✅ סידורים שהם פריסות (נסגרים למנסרה):</span>
+          <span id="summaryValidNetsCount" class="text-xl sm:text-2xl font-extrabold text-indigo-700">0</span>
+        </div>
+        <div class="bg-amber-50/80 border border-amber-200 rounded-2xl p-3 flex items-center justify-center gap-2.5 px-4">
+          <span class="text-xs sm:text-sm font-extrabold text-amber-900">✖️ סידורים שאינם נסגרים למנסרה:</span>
+          <span id="summaryInvalidNetsCount" class="text-xl sm:text-2xl font-extrabold text-amber-700">0</span>
+        </div>
+      </div>
+
+      <!-- Save Instructions Banner -->
+      <div class="no-print bg-indigo-50 border border-indigo-200 rounded-2xl p-3 mb-4 flex items-center justify-between gap-3 text-xs text-indigo-950">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">💡</span>
+          <span>אפשר לשמור את הדוח בלחיצה אחת כתמונה (<strong>PNG</strong>) או כקובץ <strong>PDF</strong> — הקובץ יורד מיד למחשב.</span>
+        </div>
+      </div>
+
+      <!-- Scrollable Table inside Summary Modal -->
+      <div class="min-h-[200px] max-h-[40vh] overflow-y-auto border border-slate-200 rounded-2xl mb-4 shrink-0">
+        <table class="w-full text-right border-collapse">
+          <thead class="bg-slate-100 text-slate-700 text-xs sm:text-sm font-bold sticky top-0">
+            <tr>
+              <th class="py-2.5 px-3 border-b border-slate-200 w-12 text-center">#</th>
+              <th class="py-2.5 px-3 border-b border-slate-200">הסידור</th>
+              <th class="py-2.5 px-3 border-b border-slate-200">ההשערה שלי</th>
+              <th class="py-2.5 px-3 border-b border-slate-200">נסגר בפועל?</th>
+              <th class="py-2.5 px-3 border-b border-slate-200">האם צדקתי?</th>
+            </tr>
+          </thead>
+          <tbody id="summaryModalTableBody" class="divide-y divide-slate-100 text-xs sm:text-sm">
+            <!-- Populated by JS -->
+          </tbody>
+        </table>
+      </div>
+
+      <div class="no-print flex flex-col gap-3 pt-3 border-t border-slate-100 shrink-0">
+        <div id="printFallbackNotice" class="hidden rounded-xl px-3.5 py-2.5 bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-bold text-center"></div>
+        <!-- Row 1: Export / Save Buttons -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button id="downloadPngReportBtn" type="button" class="py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-sm transition flex items-center justify-center gap-1.5">
+            <span>🖼️ שמירה כתמונה (PNG)</span>
+          </button>
+          <button id="printSummaryBtn" type="button" class="py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm transition flex items-center justify-center gap-1.5">
+            <span>📥 שמירה כ־PDF</span>
+          </button>
+        </div>
+        <!-- Row 2: Navigation & Reset -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <button id="continueTryingBtn" type="button" class="py-2 px-4 rounded-xl bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold text-sm transition">
+            ← חזרה להמשך חקר
+          </button>
+          <button id="newStudentResetBtn" type="button" class="py-2 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-sm transition">
+            🔄 תלמיד/ה חדש/ה (איפוס הכול)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Reset Safety-Net Modal (opens on top of Summary Modal) -->
+  <div id="confirmResetModal" class="hidden fixed inset-0 z-[70] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl shadow-2xl border-2 border-rose-200 max-w-md w-full p-6 text-center fade-in">
+      <div class="w-14 h-14 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center text-3xl mx-auto mb-3 shadow-sm">
+        ⚠️
+      </div>
+      <h3 class="text-xl font-extrabold text-slate-800 mb-2">לאפס את כל הנתונים?</h3>
+      <p class="text-sm text-slate-600 leading-relaxed mb-5">
+        פעולה זו תמחק את כל הסידורים שבדקתם בטבלה ותתחיל התנסות חדשה.
+        אם עוד לא שמרתם את הדוח, מומלץ לחזור ולשמור אותו קודם.
+      </p>
+      <div class="flex flex-col gap-2.5">
+        <button id="cancelResetBtn" type="button" class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-sm transition">
+          ביטול — חזרה לדוח
+        </button>
+        <button id="confirmResetYesBtn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-sm transition">
+          כן, אפסו הכול והתחילו מחדש
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="max-w-7xl mx-auto">
+    <!-- Top Header -->
+    <header class="bg-white/90 backdrop-blur-md rounded-2xl shadow-sm border border-indigo-100 px-4 py-3.5 mb-5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-md text-xl">
+          🔺
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-extrabold text-slate-800 leading-tight">מעבדת סידורים ופריסות של מנסרה משולשת</h1>
+          <p class="text-xs sm:text-sm text-slate-500">מקמו 3 ריבועים ו־2 משולשים שווי־צלעות מחוברים זה לזה, שערו האם הסידור נסגר למנסרה משולשת, ובדקו באמצעות קיפול תלת־ממדי!</p>
+          <p class="text-[11px] text-indigo-600 font-medium mt-0.5">נוצר בעזרת Gemini על ידי עינת קריסטל</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <!-- Student Badge -->
+        <div class="bg-slate-100 border border-slate-200 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-semibold text-slate-700 flex items-center gap-2">
+          <span>👤</span>
+          <span id="headerStudentInfo">אורח/ת</span>
+          <button id="editStudentInfoBtn" type="button" class="text-indigo-600 hover:underline text-xs font-bold mr-1" title="ערוך שם וכיתה">ערוך</button>
+        </div>
+
+        <!-- Two-Row Stats Badge: Predictions + Closed/Unclosed Groups -->
+        <div class="bg-indigo-50/90 border border-indigo-100 rounded-xl px-3 py-1.5 text-xs font-semibold text-indigo-900 flex flex-col gap-1">
+          <div class="flex items-center gap-1.5">
+            <span class="text-slate-600">השערות:</span>
+            <span>צדקתי:</span>
+            <span id="correctCountBadge" class="font-extrabold text-emerald-600">0</span>
+            <span class="text-slate-300">|</span>
+            <span>לא צדקתי:</span>
+            <span id="wrongCountBadge" class="font-extrabold text-rose-600">0</span>
+            <span class="text-slate-400">(מתוך</span>
+            <span id="totalAttemptsBadge" class="text-slate-800 font-extrabold">0</span><span>)</span>
+          </div>
+          <div class="flex items-center gap-1.5 border-t border-indigo-200/80 pt-1 text-xs">
+            <span class="text-slate-600">סידורים:</span>
+            <span class="text-emerald-800">נסגרות:</span>
+            <span id="validNetsCountBadge" class="font-extrabold text-emerald-600">0</span>
+            <span class="text-slate-300">|</span>
+            <span class="text-rose-800">לא נסגרות:</span>
+            <span id="invalidNetsCountBadge" class="font-extrabold text-rose-600">0</span>
+          </div>
+        </div>
+
+        <!-- Finish Activity Summary Button -->
+        <button id="finishAllAttemptsBtn" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-sm transition flex items-center gap-1.5">
+          <span>סיימתי, תודה! 🏁</span>
+        </button>
+
+        <!-- Sound Toggle -->
+        <button id="muteBtn" type="button" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition" title="הפעל/השתק צלילים" aria-label="הפעל או השתק צלילים">
+          <span id="muteIcon">🔊</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Step Progress Bar -->
+    <div class="grid grid-cols-3 gap-2 sm:gap-4 mb-5">
+      <div id="stepIndicator1" class="rounded-xl px-3 py-2.5 border-2 border-indigo-600 bg-indigo-600 text-white font-bold text-xs sm:text-sm flex items-center gap-2 shadow-sm transition">
+        <span class="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center text-xs font-extrabold shrink-0">1</span>
+        <span class="truncate">סידור 5 פאות</span>
+      </div>
+      <div id="stepIndicator2" class="rounded-xl px-3 py-2.5 border-2 border-slate-200 bg-white/80 text-slate-500 font-bold text-xs sm:text-sm flex items-center gap-2 transition">
+        <span class="w-6 h-6 rounded-full bg-slate-100 flex items-center justify-center text-xs font-extrabold shrink-0">2</span>
+        <span class="truncate">האם נסגר למנסרה?</span>
+      </div>
+      <div id="stepIndicator3" class="rounded-xl px-3 py-2.5 border-2 border-slate-200 bg-white/80 text-slate-500 font-bold text-xs sm:text-sm flex items-center gap-2 transition">
+        <span class="w-6 h-6 rounded-full bg-slate-100 flex items-center justify-center text-xs font-extrabold shrink-0">3</span>
+        <span class="truncate">הנפשת קיפול והוכחה</span>
+      </div>
+    </div>
+
+    <!-- Main 3-Column / Responsive Content Area -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- Column 1 (4 cols on desktop): Interactive 2D Board ONLY -->
+      <div class="lg:col-span-4 bg-white/95 backdrop-blur rounded-2xl shadow-md border border-indigo-100 p-4 sm:p-5">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-800">לוח הסידור <span class="whitespace-nowrap">(3&nbsp;ריבועים&nbsp;+&nbsp;2&nbsp;משולשים)</span></h2>
+            <p id="boardInstruction" class="text-xs text-slate-500">בחרו צורה ולחצו על משבצות ה־<strong>+</strong> כדי לבנות סידור</p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="undoBtn" type="button" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 transition disabled:opacity-40" title="בטל צורה אחרונה">
+              בטל ↩️
+            </button>
+            <button id="clearBoardBtn" type="button" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-600 transition" title="נקה את כל הלוח">
+              נקה 🗑️
+            </button>
+          </div>
+        </div>
+
+        <!-- Active Shape Selector & Counters (1 Square + 4 Triangles) -->
+        <div class="grid grid-cols-2 gap-2 mb-3">
+          <button id="selectSquareToolBtn" type="button" class="rounded-xl p-2.5 border-2 border-indigo-600 bg-indigo-50 text-indigo-900 flex items-center justify-between transition shadow-sm">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-md bg-slate-800 text-white flex items-center justify-center text-xs font-bold shadow-sm">■</span>
+              <div class="text-right">
+                <div class="text-xs font-extrabold leading-tight">הוסף ריבוע</div>
+                <div id="squaresCountText" class="text-[11px] font-semibold text-indigo-700">0 / 1 על הלוח</div>
+              </div>
+            </div>
+          </button>
+          <button id="selectTriangleToolBtn" type="button" class="rounded-xl p-2.5 border-2 border-slate-200 bg-slate-50 hover:bg-rose-50/60 text-slate-700 flex items-center justify-between transition">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-md bg-rose-500 text-white flex items-center justify-center text-xs font-bold shadow-sm">▲</span>
+              <div class="text-right">
+                <div class="text-xs font-extrabold leading-tight">הוסף משולש</div>
+                <div id="trianglesCountText" class="text-[11px] font-semibold text-slate-500">0 / 4 על הלוח</div>
+              </div>
+            </div>
+          </button>
+        </div>
+
+        <!-- Interactive Auto-Fit SVG Board -->
+        <div class="max-w-sm mx-auto">
+          <div class="p-2 bg-slate-100/90 rounded-2xl border border-slate-200/90 shadow-inner">
+            <svg id="pyramidBoardSvg" viewBox="-2.0 -2.0 4.0 4.0" class="w-full aspect-square block mx-auto">
+              <!-- Populated dynamically by JS -->
+            </svg>
+          </div>
+          <p class="text-[11px] text-slate-500 text-center mt-2">
+            לחצו על משבצת + כדי להניח צורה, או לחצו על כל צורה שכבר הנחתם כדי להסיר אותה.
+          </p>
+        </div>
+      </div>
+
+      <!-- Column 2 (4 cols on desktop): Instructions (Stage 1), Prediction (Stage 2) & 3D Proof (Stage 3) -->
+      <div class="lg:col-span-4 flex flex-col gap-5">
+
+        <!-- Stage 1 Waiting Card (Middle Window) -->
+        <div id="stage1WaitingCard" class="bg-white rounded-2xl shadow-lg border-2 border-indigo-500 p-5 sm:p-6 fade-in flex flex-col justify-between min-h-[380px]">
+          <div>
+            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-100 text-indigo-700 text-xs font-bold mb-3">
+              <span>שלב 1 מתוך 3</span>
+              <span>•</span>
+              <span>בניית סידור</span>
+            </div>
+            <h3 class="text-lg sm:text-xl font-extrabold text-slate-800 mb-2">
+              סדרו 3 ריבועים ו־2 משולשים
+            </h3>
+            <p class="text-xs sm:text-sm text-slate-600 mb-3.5 leading-relaxed">
+              בחרו בלוח מימין האם להניח <strong>ריבוע</strong> או <strong>משולש שווה-צלעות</strong>, והניחו 3 ריבועים ו־2 משולשים מחוברים זה לזה (צלע לצלע). עם כל צורה שתניחו, ייפתחו אוטומטית אפשרויות חדשות להצמדה.
+            </p>
+
+            <!-- Connection Status Message -->
+            <div id="statusBanner" class="rounded-xl px-3.5 py-3 text-xs sm:text-sm font-medium flex items-center gap-2.5 bg-indigo-50 text-indigo-800 border border-indigo-100 mb-3.5">
+              <span id="statusIcon" class="text-lg">🧩</span>
+              <span id="statusText">בחרו ריבוע או משולש ולחצו על הצורה במרכז הלוח כדי להתחיל (3 ריבועים ו־2 משולשים).</span>
+            </div>
+
+            <!-- Duplicate Net Warning Alert (Rotation / Reflection Warning) -->
+            <div id="duplicateWarningBox" class="hidden rounded-xl p-3 bg-amber-50 border-2 border-amber-400 text-amber-950 text-xs sm:text-sm fade-in mb-3.5">
+              <div class="flex items-start gap-2.5">
+                <span class="text-xl shrink-0">🔄</span>
+                <div>
+                  <p id="duplicateWarningText" class="font-extrabold leading-snug">
+                    שימו לב: הסידור הזה הוא שיקוף או סיבוב של סידור שכבר בדקתם!
+                  </p>
+                  <p id="duplicateWarningSubtext" class="text-xs text-amber-800 mt-1">
+                    המערכת זיהתה שהסידור הזה הוא סיבוב או שיקוף של סידור שכבר בדקתם. שנו את מיקום אחת הפאות כדי לבדוק סידור חדש.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Stage 1 Action Button -->
+            <div id="stage1Controls" class="mb-4">
+              <button id="finishArrangeBtn" type="button" disabled class="w-full py-3.5 px-4 rounded-xl font-bold text-sm sm:text-base text-white bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed shadow-md hover:shadow-lg transition">
+                סיימתי לסדר את הסידור ✓
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900 leading-relaxed">
+            <strong>טיפ:</strong> כל 3 הריבועים ו־2 המשולשים חייבים להיות מחוברים זה לזה דרך הצלעות שלהם. ברגע שכולם מחוברים, לחצו על הכפתור כדי לבדוק האם הם נסגרים למנסרה משולשת.
+          </div>
+        </div>
+
+        <!-- Stage 2: Question Card ("Does it fold into a pyramid? Yes / No") -->
+        <div id="stage2QuestionCard" class="hidden bg-white rounded-2xl shadow-lg border-2 border-indigo-500 p-5 fade-in">
+          <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-100 text-indigo-700 text-xs font-bold mb-3">
+            <span>שלב 2 מתוך 3</span>
+            <span>•</span>
+            <span>ההשערה שלכם</span>
+          </div>
+          <h3 class="text-lg sm:text-xl font-extrabold text-slate-800 mb-2">
+            האם הסידור הזה נסגר למנסרה משולשת?
+          </h3>
+          <p class="text-xs sm:text-sm text-slate-600 mb-5">
+            בחרו את ההשערה שלכם. מיד לאחר הבחירה, האפליקציה תקפל את כל הפאות בהנפשה תלת-ממדית ותתעד את התוצאה בטבלה.
+          </p>
+
+          <div class="grid grid-cols-1 gap-3 mb-4">
+            <button id="answerYesBtn" type="button" class="py-3.5 px-4 rounded-2xl border-2 border-emerald-500 bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white font-extrabold text-base flex items-center justify-center gap-2.5 shadow-sm hover:shadow-md transition group">
+              <span class="text-xl group-hover:scale-110 transition">✅</span>
+              <span>כן, נסגר למנסרה</span>
+            </button>
+
+            <button id="answerNoBtn" type="button" class="py-3.5 px-4 rounded-2xl border-2 border-rose-500 bg-rose-50 hover:bg-rose-600 text-rose-800 hover:text-white font-extrabold text-base flex items-center justify-center gap-2.5 shadow-sm hover:shadow-md transition group">
+              <span class="text-xl group-hover:scale-110 transition">❌</span>
+              <span>לא, אינו נסגר</span>
+            </button>
+          </div>
+
+          <button id="backToEditBtn" type="button" class="w-full py-2 text-xs sm:text-sm font-semibold text-slate-500 hover:text-indigo-600 transition">
+            ← חזרה לשינוי סידור הפאות בלוח
+          </button>
+        </div>
+
+        <!-- Stage 3: 3D Folding Animation & Proof Card -->
+        <div id="stage3ProofCard" class="hidden bg-white rounded-2xl shadow-lg border border-indigo-100 p-4 fade-in">
+          <!-- Review Mode Banner -->
+          <div id="reviewModeBanner" class="hidden rounded-xl p-2.5 mb-2.5 bg-sky-50 border border-sky-300 text-sky-950 text-xs flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 font-bold">
+              <span>🔁</span>
+              <span id="reviewModeLabel">צפייה חוזרת בסידור מס' 1</span>
+            </div>
+            <button id="closeReviewModeBtn" type="button" class="px-2.5 py-1 rounded-lg bg-white hover:bg-sky-100 border border-sky-300 text-sky-900 font-bold text-[11px] transition shrink-0">
+              ✕ סגור צפייה חוזרת
+            </button>
+          </div>
+          <!-- Verdict Banner -->
+          <div id="verdictBanner" class="rounded-xl p-3 mb-3 border flex items-start gap-2.5">
+            <div id="verdictIcon" class="text-2xl shrink-0">⏳</div>
+            <div>
+              <h3 id="verdictTitle" class="font-extrabold text-sm sm:text-base text-slate-800">מקפל את הפאות...</h3>
+              <p id="verdictSubtitle" class="text-xs text-slate-600 mt-0.5">צפו בהנפשה כדי לגלות האם כל פאות המנסרה המשולשת נסגרות.</p>
+            </div>
+          </div>
+
+          <!-- 3D Viewport -->
+          <div class="relative w-full h-64 sm:h-72 bg-slate-900 rounded-2xl overflow-hidden shadow-inner border border-slate-800">
+            <div id="threeContainer" class="w-full h-full"></div>
+
+            <!-- Overlay hint -->
+            <div class="absolute top-2.5 right-2.5 bg-slate-900/75 backdrop-blur-sm text-white text-[11px] px-2.5 py-1 rounded-lg pointer-events-none border border-white/15">
+              🔄 גררו לסיבוב ב-360°
+            </div>
+
+            <!-- Legend for overlaps/holes when invalid -->
+            <div id="collisionBadge" class="hidden absolute bottom-2.5 right-2.5 left-2.5 bg-rose-950/90 backdrop-blur-sm text-rose-100 text-[11px] px-2.5 py-1.5 rounded-xl border border-rose-400/40 flex items-center justify-between gap-2">
+              <span id="collisionBadgeText">⚠️ חסרה פאה כדי לסגור את המנסרה!</span>
+            </div>
+          </div>
+
+          <!-- Interactive Fold Slider & Replay -->
+          <div class="mt-3 bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+            <div class="flex items-center justify-between text-xs font-bold text-slate-700 mb-1">
+              <span>מצב קיפול הפאות:</span>
+              <span id="foldPercentLabel" class="text-indigo-600">0% (פרוס)</span>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <span class="text-[11px] text-slate-500">פרוס</span>
+              <input id="foldSlider" type="range" min="0" max="100" value="0" class="w-full accent-indigo-600 cursor-pointer" />
+              <span class="text-[11px] text-slate-500">מקופל</span>
+            </div>
+          </div>
+
+          <!-- Action Buttons after Proof -->
+          <div class="mt-3.5 grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <button id="replayFoldBtn" type="button" class="py-2 px-2.5 rounded-xl font-bold text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition">
+              🔁 הפעילו קיפול מחדש
+            </button>
+            <button id="modifyCurrentBtn" type="button" class="py-2 px-2.5 rounded-xl font-bold text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+              ✏️ שנו את הסידור הזה
+            </button>
+            <button id="newNetBtn" type="button" class="py-2 px-2.5 rounded-xl font-bold text-xs bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition">
+              ✨ בנו סידור חדש
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Column 3 (4 cols on desktop): Live Attempts Table -->
+      <div class="lg:col-span-4 bg-white/95 backdrop-blur rounded-2xl shadow-md border border-indigo-100 p-4 sm:p-5 flex flex-col">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-800">טבלת הניסיונות שלי</h2>
+            <p class="text-xs text-slate-500">לחצו על כל שורה לצפייה חוזרת בסידור ובהנפשת הקיפול</p>
+          </div>
+          <span id="tableCountPill" class="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 font-extrabold text-xs">
+            0 סידורים
+          </span>
+        </div>
+
+        <div class="overflow-x-auto border border-slate-200 rounded-xl max-h-[410px] overflow-y-auto">
+          <table class="w-full text-right border-collapse">
+            <thead class="bg-slate-50 text-slate-700 text-xs font-bold sticky top-0 border-b border-slate-200">
+              <tr>
+                <th class="py-2.5 px-1.5 text-center w-7">#</th>
+                <th class="py-2.5 px-1.5">הסידור</th>
+                <th class="py-2.5 px-1.5">ההשערה</th>
+                <th class="py-2.5 px-1.5">נסגר בפועל?</th>
+                <th class="py-2.5 px-1.5">צדקתי?</th>
+              </tr>
+            </thead>
+            <tbody id="attemptsTableBody" class="divide-y divide-slate-100 text-xs">
+              <tr id="emptyTableRow">
+                <td colspan="5" class="py-10 px-4 text-center text-slate-400 font-medium">
+                  עדיין לא נבדקו סידורים.<br/>סדרו 3 ריבועים ו־2 משולשים ובדקו את ההשערה הראשונה שלכם!
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Two-Row Bottom Summary Bar inside Table Card -->
+        <div class="mt-3.5 pt-3 border-t border-slate-100 flex flex-col gap-2 text-xs font-bold">
+          <div class="flex items-center justify-between bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200/80">
+            <span class="text-slate-600">ניחושים:</span>
+            <div class="flex items-center gap-3">
+              <span class="text-emerald-700">✅ צדקתי: <strong id="tableFooterRight">0</strong></span>
+              <span class="text-rose-700">❌ לא צדקתי: <strong id="tableFooterWrong">0</strong></span>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between bg-indigo-50/70 px-3 py-1.5 rounded-lg border border-indigo-100">
+            <span class="text-indigo-900">סידורים:</span>
+            <div class="flex items-center gap-3">
+              <span class="text-indigo-700">✅ פריסות (נסגרים): <strong id="tableFooterValidNets">0</strong></span>
+              <span class="text-amber-800">✖️ לא נסגרים: <strong id="tableFooterInvalidNets">0</strong></span>
+            </div>
+          </div>
+
+          <div class="flex justify-end pt-0.5">
+            <button id="openSummaryFromTableBtn" type="button" class="py-1.5 px-3.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-xs border border-emerald-200 transition">
+              סיימתי, תודה! 🏁
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Footer Credit -->
+    <footer class="mt-8 text-center text-xs text-slate-500 py-4 border-t border-indigo-100/80">
+      <span>נוצר בעזרת Gemini על ידי עינת קריסטל</span>
+    </footer>
+  </div>
+
+  <script>
+    // -------------------------------------------------------------
+    // Colors & Constants for 1 Fixed Square + 4 Equilateral Triangles
+    // -------------------------------------------------------------
+    const FACE_COLORS = [
+      { hex: '#ef4444', three: 0xef4444, name: 'אדום' },
+      { hex: '#3b82f6', three: 0x3b82f6, name: 'כחול' },
+      { hex: '#10b981', three: 0x10b981, name: 'ירוק' },
+      { hex: '#f59e0b', three: 0xf59e0b, name: 'כתום' },
+      { hex: '#8b5cf6', three: 0x8b5cf6, name: 'סגול' }
+    ];
+
+    const MAX_SQUARES = 3;
+    const MAX_TRIANGLES = 2;
+    const TOTAL_FACES = 5; // 3 squares + 2 triangles
+    const TOTAL_UNIQUE_NETS = 73; // 9 valid + 64 invalid arrangements in total
+
+    // Exact J1 (Square Pyramid) Exterior Dihedral Fold Angles
+    const THETA_SQ_TO_SQ = (2 * Math.PI) / 3;
+    const THETA_SQ_TO_TRI = Math.PI / 2;
+    const THETA_TRI_TO_TRI = Math.PI / 2;
+
+    // Student Info & Attempts State
+    let studentName = '';
+    let studentClass = '';
+    let attemptHistory = [];
+
+    // Board State: up to 1 square ('S') and 4 triangles ('T'), none fixed
+    let placedPolys = [];
+    let activeTool = 'S';
+    let nextPolyId = 1;
+    let currentGhostSlots = [];
+
+    let appStage = 1; // 1 = arrange, 2 = question, 3 = folding proof
+    let reviewState = null; // null or { attemptNum, savedPlacedPolys, savedStage }
+    let studentAnswer = null;
+    let correctPredictions = 0;
+    let wrongPredictions = 0;
+    let totalPredictions = 0;
+    let validNetsDiscovered = 0;
+    let invalidNetsDiscovered = 0;
+    let isMuted = false;
+    let audioCtx = null;
+
+    // -------------------------------------------------------------
+    // Web Audio Synthesizer (Safe, no external audio files)
+    // -------------------------------------------------------------
+    function playTone(freq, duration = 0.12, type = 'sine', gainVal = 0.12) {
+      if (isMuted) return;
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) audioCtx = new AudioContextClass();
+        }
+        if (!audioCtx) return;
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {
+        // Ignore audio errors
+      }
+    }
+
+    function playCelebrationSound() {
+      playTone(523.25, 0.12, 'triangle', 0.15);
+      setTimeout(() => playTone(659.25, 0.12, 'triangle', 0.15), 110);
+      setTimeout(() => playTone(783.99, 0.22, 'triangle', 0.18), 220);
+    }
+
+    function playWrongSound() {
+      playTone(330, 0.16, 'sawtooth', 0.1);
+      setTimeout(() => playTone(261.63, 0.25, 'sawtooth', 0.1), 150);
+    }
+
+    // -------------------------------------------------------------
+    // 2D Geometry Helpers (XZ Plane: x right, z down in SVG)
+    // -------------------------------------------------------------
+    function dist2D(a, b) {
+      return Math.hypot(a[0] - b[0], a[1] - b[1]);
+    }
+
+    function computeCentroid2D(verts) {
+      let sx = 0, sz = 0;
+      for (const [x, z] of verts) {
+        sx += x;
+        sz += z;
+      }
+      return [sx / verts.length, sz / verts.length];
+    }
+
+    function createInitialBoardState() {
+      nextPolyId = 1;
+      placedPolys = [];
+      activeTool = 'S';
+    }
+
+    function getPlacedCounts() {
+      let squares = 0;
+      let triangles = 0;
+      for (const p of placedPolys) {
+        if (p.type === 'S') squares++;
+        else triangles++;
+      }
+      return { squares, triangles };
+    }
+
+    function getTriangleRank(polysArr, idx) {
+      let rank = 0;
+      for (let i = 0; i < idx; i++) {
+        if (polysArr[i].type === 'T') rank++;
+      }
+      return rank;
+    }
+
+    function buildPolygonOnEdge2D(pA, pB, existingCentroid, type) {
+      const midX = (pA[0] + pB[0]) / 2;
+      const midZ = (pA[1] + pB[1]) / 2;
+      const ex = pB[0] - pA[0];
+      const ez = pB[1] - pA[1];
+      const len = Math.hypot(ex, ez) || 1;
+
+      let nx = -ez / len;
+      let nz = ex / len;
+      const toExistX = existingCentroid[0] - midX;
+      const toExistZ = existingCentroid[1] - midZ;
+      if (nx * toExistX + nz * toExistZ > 0) {
+        nx = -nx;
+        nz = -nz;
+      }
+
+      let verts;
+      if (type === 'S') {
+        verts = [
+          [pA[0], pA[1]],
+          [pB[0], pB[1]],
+          [pB[0] + nx, pB[1] + nz],
+          [pA[0] + nx, pA[1] + nz]
+        ];
+      } else {
+        const h = Math.sqrt(3) / 2;
+        verts = [
+          [pA[0], pA[1]],
+          [pB[0], pB[1]],
+          [midX + nx * h, midZ + nz * h]
+        ];
+      }
+      return {
+        type,
+        verts,
+        centroid: computeCentroid2D(verts)
+      };
+    }
+
+    function polygonsOverlap2D(vertsA, vertsB) {
+      const EPS = 1e-3;
+      const polys = [vertsA, vertsB];
+      for (let p = 0; p < 2; p++) {
+        const poly = polys[p];
+        const n = poly.length;
+        for (let i = 0; i < n; i++) {
+          const p1 = poly[i];
+          const p2 = poly[(i + 1) % n];
+          const ax = -(p2[1] - p1[1]);
+          const az = p2[0] - p1[0];
+          const alen = Math.hypot(ax, az);
+          if (alen < 1e-9) continue;
+          const ux = ax / alen;
+          const uz = az / alen;
+
+          let minA = Infinity, maxA = -Infinity;
+          for (const v of vertsA) {
+            const proj = v[0] * ux + v[1] * uz;
+            if (proj < minA) minA = proj;
+            if (proj > maxA) maxA = proj;
+          }
+
+          let minB = Infinity, maxB = -Infinity;
+          for (const v of vertsB) {
+            const proj = v[0] * ux + v[1] * uz;
+            if (proj < minB) minB = proj;
+            if (proj > maxB) maxB = proj;
+          }
+
+          if (maxA <= minB + EPS || maxB <= minA + EPS) {
+            return false;
+          }
+        }
+      }
+      return true;
+    }
+
+    function getSharedEdge2D(polyA, polyB) {
+      const EPS = 1e-2;
+      const shared = [];
+      for (const va of polyA.verts) {
+        for (const vb of polyB.verts) {
+          if (dist2D(va, vb) < EPS) {
+            shared.push([(va[0] + vb[0]) / 2, (va[1] + vb[1]) / 2]);
+            break;
+          }
+        }
+      }
+      if (shared.length === 2 && dist2D(shared[0], shared[1]) > 0.5) {
+        return shared;
+      }
+      return null;
+    }
+
+    function getConnectedSet() {
+      if (placedPolys.length === 0) return new Set();
+      const visited = new Set([0]);
+      const queue = [0];
+      while (queue.length > 0) {
+        const curr = queue.shift();
+        for (let j = 0; j < placedPolys.length; j++) {
+          if (visited.has(j)) continue;
+          if (getSharedEdge2D(placedPolys[curr], placedPolys[j])) {
+            visited.add(j);
+            queue.push(j);
+          }
+        }
+      }
+      return visited;
+    }
+
+    function areAllFourConnected() {
+      const { squares, triangles } = getPlacedCounts();
+      if (squares !== MAX_SQUARES || triangles !== MAX_TRIANGLES) return false;
+      return getConnectedSet().size === TOTAL_FACES;
+    }
+
+    function computeAvailableGhostSlots(toolType) {
+      const { squares, triangles } = getPlacedCounts();
+      if (toolType === 'S' && squares >= MAX_SQUARES) return [];
+      if (toolType === 'T' && triangles >= MAX_TRIANGLES) return [];
+
+      if (placedPolys.length === 0) {
+        if (toolType === 'S') {
+          return [{
+            type: 'S',
+            verts: [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]],
+            centroid: [0, 0]
+          }];
+        } else {
+          const rIn = Math.sqrt(3) / 6;
+          const rOut = Math.sqrt(3) / 3;
+          const verts = [[-0.5, rIn], [0.5, rIn], [0, -rOut]];
+          return [{
+            type: 'T',
+            verts,
+            centroid: computeCentroid2D(verts)
+          }];
+        }
+      }
+
+      const ghosts = [];
+      for (let i = 0; i < placedPolys.length; i++) {
+        const poly = placedPolys[i];
+        const n = poly.verts.length;
+        for (let e = 0; e < n; e++) {
+          const pA = poly.verts[e];
+          const pB = poly.verts[(e + 1) % n];
+          const cand = buildPolygonOnEdge2D(pA, pB, poly.centroid, toolType);
+
+          let overlaps = false;
+          for (const existing of placedPolys) {
+            if (polygonsOverlap2D(cand.verts, existing.verts)) {
+              overlaps = true;
+              break;
+            }
+          }
+          if (overlaps) continue;
+
+          if (ghosts.some(g => dist2D(g.centroid, cand.centroid) < 0.06)) continue;
+          ghosts.push(cand);
+        }
+      }
+      return ghosts;
+    }
+
+    // -------------------------------------------------------------
+    // Exact 2D Congruence / Duplicate Detection (D4 around Fixed Square)
+    // -------------------------------------------------------------
+    function transformPtD4(pt, rot, flip) {
+      let x = flip ? -pt[0] : pt[0];
+      let z = pt[1];
+      for (let r = 0; r < rot; r++) {
+        const tmp = x;
+        x = -z;
+        z = tmp;
+      }
+      return [x, z];
+    }
+
+    function normalizePrismToSquareFrame(polys, anchorSqIdx = -1) {
+      if (!polys || polys.length === 0) return [];
+      const sqIndices = [];
+      for (let i = 0; i < polys.length; i++) {
+        if (polys[i].type === 'S') sqIndices.push(i);
+      }
+      if (sqIndices.length === 0) return polys.map((p, origIdx) => ({
+        type: p.type,
+        verts: p.verts.map(v => [...v]),
+        centroid: computeCentroid2D(p.verts),
+        origIdx
+      }));
+      const chosenSq = anchorSqIdx !== -1 ? anchorSqIdx : sqIndices[0];
+      const sq = polys[chosenSq];
+      const c = computeCentroid2D(sq.verts);
+      const p0 = sq.verts[0];
+      const p1 = sq.verts[1];
+      const angle = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]);
+      const cosA = Math.cos(-angle);
+      const sinA = Math.sin(-angle);
+
+      const mapped = polys.map((p, origIdx) => {
+        const verts = p.verts.map(v => {
+          const dx = v[0] - c[0];
+          const dy = v[1] - c[1];
+          return [dx * cosA - dy * sinA, dx * sinA + dy * cosA];
+        });
+        return {
+          type: p.type,
+          verts,
+          centroid: computeCentroid2D(verts),
+          origIdx
+        };
+      });
+
+      const rootItem = mapped[chosenSq];
+      const others = mapped.filter((_, idx) => idx !== chosenSq);
+      return [rootItem, ...others];
+    }
+
+    function checkCongruence2D(polysA, polysB) {
+      if (!polysA || !polysB || polysA.length !== polysB.length) return false;
+      const normA = normalizePrismToSquareFrame(polysA);
+      if (normA.length === 0) return false;
+
+      const sqIndicesB = [];
+      for (let i = 0; i < polysB.length; i++) {
+        if (polysB[i].type === 'S') sqIndicesB.push(i);
+      }
+
+      const itemsA = normA.map(p => ({ type: p.type, c: p.centroid }));
+
+      for (const sqIdxB of sqIndicesB) {
+        const normB = normalizePrismToSquareFrame(polysB, sqIdxB);
+        for (let flip = 0; flip < 2; flip++) {
+          for (let rot = 0; rot < 4; rot++) {
+            const itemsB = normB.map(p => ({
+              type: p.type,
+              c: transformPtD4(p.centroid, rot, flip === 1)
+            }));
+
+            let allMatch = true;
+            for (const a of itemsA) {
+              const found = itemsB.some(b =>
+                b.type === a.type && Math.hypot(a.c[0] - b.c[0], a.c[1] - b.c[1]) < 0.08
+              );
+              if (!found) {
+                allMatch = false;
+                break;
+              }
+            }
+            if (allMatch) return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    function checkDuplicateAttempt(polysArr) {
+      if (polysArr.length !== TOTAL_FACES) return null;
+      for (const prev of attemptHistory) {
+        const relation = checkCongruence2D(polysArr, prev.polys);
+        if (relation) {
+          return { prevAttempt: prev, relation };
+        }
+      }
+      return null;
+    }
+
+    // -------------------------------------------------------------
+    // Generate Clean 2D Snapshot Image of the Net for the Table
+    // -------------------------------------------------------------
+    function createNetSnapshotDataUrl(polysArr) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 135;
+      canvas.height = 112;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      for (const p of polysArr) {
+        for (const [x, z] of p.verts) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (z < minZ) minZ = z;
+          if (z > maxZ) maxZ = z;
+        }
+      }
+
+      const pad = 10;
+      const spanX = Math.max(1.4, maxX - minX);
+      const spanZ = Math.max(1.4, maxZ - minZ);
+      const scale = Math.min((canvas.width - pad * 2) / spanX, (canvas.height - pad * 2) / spanZ, 30);
+
+      const midX = (minX + maxX) / 2;
+      const midZ = (minZ + maxZ) / 2;
+      const cx = canvas.width / 2 - midX * scale;
+      const cy = canvas.height / 2 - midZ * scale;
+
+      polysArr.forEach((p, idx) => {
+        ctx.fillStyle = FACE_COLORS[idx % FACE_COLORS.length].hex;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        p.verts.forEach(([x, z], vIdx) => {
+          const sx = cx + x * scale;
+          const sy = cy + z * scale;
+          if (vIdx === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        });
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        const centX = cx + p.centroid[0] * scale;
+        const centY = cy + p.centroid[1] * scale;
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `bold ${Math.max(8, Math.floor(scale * 0.34))}px Rubik, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(idx + 1), centX, centY + 0.5);
+      });
+
+      return canvas.toDataURL('image/png');
+    }
+
+    // -------------------------------------------------------------
+    // UI Rendering: 2D Auto-Fit SVG Board, Tray & Duplicate Warning
+    // -------------------------------------------------------------
+    function updateToolButtonsUI() {
+      const { squares, triangles } = getPlacedCounts();
+      const sqBtn = document.getElementById('selectSquareToolBtn');
+      const triBtn = document.getElementById('selectTriangleToolBtn');
+      const sqText = document.getElementById('squaresCountText');
+      const triText = document.getElementById('trianglesCountText');
+      const undoBtn = document.getElementById('undoBtn');
+
+      sqText.textContent = `${squares} / ${MAX_SQUARES} על הלוח`;
+      triText.textContent = `${triangles} / ${MAX_TRIANGLES} על הלוח`;
+      undoBtn.disabled = placedPolys.length === 0;
+
+      if (activeTool === 'S' && squares >= MAX_SQUARES && triangles < MAX_TRIANGLES) {
+        activeTool = 'T';
+      } else if (activeTool === 'T' && triangles >= MAX_TRIANGLES && squares < MAX_SQUARES) {
+        activeTool = 'S';
+      }
+
+      if (activeTool === 'S' && squares < MAX_SQUARES) {
+        sqBtn.className = 'rounded-xl p-2.5 border-2 border-indigo-600 bg-indigo-50 text-indigo-900 flex items-center justify-between transition shadow-sm';
+        sqText.className = 'text-[11px] font-semibold text-indigo-700';
+      } else {
+        sqBtn.className = 'rounded-xl p-2.5 border-2 border-slate-200 bg-slate-50 hover:bg-indigo-50/50 text-slate-700 flex items-center justify-between transition ' + (squares >= MAX_SQUARES ? 'opacity-65' : '');
+        sqText.className = 'text-[11px] font-semibold text-slate-500';
+      }
+
+      if (activeTool === 'T' && triangles < MAX_TRIANGLES) {
+        triBtn.className = 'rounded-xl p-2.5 border-2 border-rose-500 bg-rose-50 text-rose-900 flex items-center justify-between transition shadow-sm';
+        triText.className = 'text-[11px] font-semibold text-rose-700';
+      } else {
+        triBtn.className = 'rounded-xl p-2.5 border-2 border-slate-200 bg-slate-50 hover:bg-rose-50/50 text-slate-700 flex items-center justify-between transition ' + (triangles >= MAX_TRIANGLES ? 'opacity-65' : '');
+        triText.className = 'text-[11px] font-semibold text-slate-500';
+      }
+    }
+
+    function renderBoard() {
+      updateToolButtonsUI();
+
+      const svg = document.getElementById('pyramidBoardSvg');
+      const finishArrangeBtn = document.getElementById('finishArrangeBtn');
+      const statusBanner = document.getElementById('statusBanner');
+      const statusIcon = document.getElementById('statusIcon');
+      const statusText = document.getElementById('statusText');
+      const duplicateWarningBox = document.getElementById('duplicateWarningBox');
+      const duplicateWarningText = document.getElementById('duplicateWarningText');
+      const duplicateWarningSubtext = document.getElementById('duplicateWarningSubtext');
+
+      const { squares, triangles } = getPlacedCounts();
+      const connectedSet = getConnectedSet();
+      const allConnected = areAllFourConnected();
+      const duplicateCheck = allConnected ? checkDuplicateAttempt(placedPolys) : null;
+
+      currentGhostSlots = (appStage === 1 && placedPolys.length < TOTAL_FACES)
+        ? computeAvailableGhostSlots(activeTool)
+        : [];
+
+      let minX = -1.6, maxX = 1.6, minZ = -1.6, maxZ = 1.6;
+      const allForBounds = [...placedPolys, ...currentGhostSlots];
+      for (const p of allForBounds) {
+        for (const [x, z] of p.verts) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (z < minZ) minZ = z;
+          if (z > maxZ) maxZ = z;
+        }
+      }
+
+      const pad = 0.42;
+      const wSpan = (maxX - minX) + pad * 2;
+      const hSpan = (maxZ - minZ) + pad * 2;
+      const span = Math.max(3.8, wSpan, hSpan);
+      const midX = (minX + maxX) / 2;
+      const midZ = (minZ + maxZ) / 2;
+      svg.setAttribute('viewBox', `${(midX - span / 2).toFixed(3)} ${(midZ - span / 2).toFixed(3)} ${span.toFixed(3)} ${span.toFixed(3)}`);
+
+      let svgHtml = '';
+
+      // 1. Clickable dynamic ghost slots
+      currentGhostSlots.forEach((ghost, gIdx) => {
+        const ptsAttr = ghost.verts.map(([x, z]) => `${x.toFixed(4)},${z.toFixed(4)}`).join(' ');
+        const isTri = ghost.type === 'T';
+        const strokeColor = isTri ? '#fda4af' : '#a5b4fc';
+        const fillColor = isTri ? 'rgba(255, 241, 242, 0.78)' : 'rgba(238, 242, 255, 0.8)';
+        const plusColor = isTri ? '#e11d48' : '#4f46e5';
+        svgHtml += `
+          <g class="poly-slot ghost" data-ghost-idx="${gIdx}">
+            <polygon points="${ptsAttr}" fill="${fillColor}" stroke="${strokeColor}" stroke-width="0.038" stroke-dasharray="0.1,0.07" stroke-linejoin="round" />
+            <text x="${ghost.centroid[0].toFixed(4)}" y="${(ghost.centroid[1] + 0.08).toFixed(4)}" text-anchor="middle" fill="${plusColor}" font-size="0.25" font-weight="700" opacity="0.75" pointer-events="none">+</text>
+          </g>
+        `;
+      });
+
+      // 2. Placed polygons (square + triangles, none fixed)
+      placedPolys.forEach((poly, idx) => {
+        const ptsAttr = poly.verts.map(([x, z]) => `${x.toFixed(4)},${z.toFixed(4)}`).join(' ');
+        const fillHex = FACE_COLORS[idx % FACE_COLORS.length].hex;
+        const isDisconnected = !connectedSet.has(idx);
+
+        let extraClass = 'filled';
+        if (isDisconnected) extraClass += ' disconnected';
+        else if (duplicateCheck) extraClass += ' duplicate';
+
+        const labelHtml = `
+            <text x="${poly.centroid[0].toFixed(4)}" y="${(poly.centroid[1] + 0.08).toFixed(4)}" text-anchor="middle" fill="#ffffff" font-size="0.24" font-weight="800" pointer-events="none">${idx + 1}</text>
+          `;
+
+        svgHtml += `
+          <g class="poly-slot ${extraClass}" data-poly-idx="${idx}">
+            <polygon points="${ptsAttr}" fill="${fillHex}" stroke="#ffffff" stroke-width="0.042" stroke-linejoin="round" />
+            ${labelHtml}
+          </g>
+        `;
+      });
+
+      svg.innerHTML = svgHtml;
+
+      svg.querySelectorAll('[data-ghost-idx]').forEach(el => {
+        el.addEventListener('click', () => {
+          const gIdx = parseInt(el.getAttribute('data-ghost-idx'), 10);
+          handleAddGhostSlot(gIdx);
+        });
+      });
+
+      svg.querySelectorAll('[data-poly-idx]').forEach(el => {
+        el.addEventListener('click', () => {
+          const pIdx = parseInt(el.getAttribute('data-poly-idx'), 10);
+          handleRemovePlacedPoly(pIdx);
+        });
+      });
+
+      if (duplicateCheck) {
+        duplicateWarningBox.classList.remove('hidden');
+        duplicateWarningText.textContent =
+          `שימו לב: הסידור הזה הוא ${duplicateCheck.relation} של סידור שכבר בדקתם (סידור מס' ${duplicateCheck.prevAttempt.attemptNum})!`;
+        duplicateWarningSubtext.textContent =
+          `המערכת זיהתה שהצורה הנוכחית היא ${duplicateCheck.relation} של פריסה שכבר נמצאת בטבלה שלך. הזיזו לפחות פאה אחת כדי ליצור סידור חדש.`;
+      } else {
+        duplicateWarningBox.classList.add('hidden');
+      }
+
+      const remSq = MAX_SQUARES - squares;
+      const remTri = MAX_TRIANGLES - triangles;
+      if (remSq > 0 || remTri > 0) {
+        statusBanner.className = 'rounded-xl px-3.5 py-3 text-xs sm:text-sm font-medium flex items-center gap-2.5 bg-indigo-50 text-indigo-800 border border-indigo-100 mb-3.5';
+        statusIcon.textContent = '🧩';
+        const parts = [];
+        if (remSq > 0) parts.push(remSq === 1 ? 'ריבוע אחד' : `${remSq} ריבועים`);
+        if (remTri > 0) parts.push(remTri === 1 ? 'משולש אחד' : `${remTri} משולשים`);
+        statusText.textContent = placedPolys.length === 0
+          ? 'בחרו ריבוע או משולש ולחצו על הצורה במרכז הלוח כדי להתחיל (3 ריבועים ו־2 משולשים).'
+          : `נותר להניח על הלוח עוד ${parts.join(' ו-')}.`;
+        finishArrangeBtn.disabled = true;
+      } else if (!allConnected) {
+        statusBanner.className = 'rounded-xl px-3.5 py-3 text-xs sm:text-sm font-medium flex items-center gap-2.5 bg-rose-50 text-rose-800 border border-rose-200 mb-3.5';
+        statusIcon.textContent = '⚠️';
+        statusText.textContent = 'כל 3 הריבועים ו־2 המשולשים צריכים להיות מחוברים זה לזה צלע לצלע. לחצו על צורה מנותקת כדי להסיר ולהצמיד מחדש.';
+        finishArrangeBtn.disabled = true;
+      } else if (duplicateCheck) {
+        statusBanner.className = 'rounded-xl px-3.5 py-3 text-xs sm:text-sm font-medium flex items-center gap-2.5 bg-amber-50 text-amber-900 border border-amber-200 mb-3.5';
+        statusIcon.textContent = '☝️';
+        statusText.textContent = 'שנו את סידור הפאות לצורה שעדיין לא ניסיתם.';
+        finishArrangeBtn.disabled = true;
+      } else {
+        statusBanner.className = 'rounded-xl px-3.5 py-3 text-xs sm:text-sm font-medium flex items-center gap-2.5 bg-emerald-50 text-emerald-800 border border-emerald-200 mb-3.5';
+        statusIcon.textContent = '✅';
+        statusText.textContent = 'מעולה! יצרתם סידור חדש ומחובר. לחצו על "סיימתי לסדר את הפריסה".';
+        finishArrangeBtn.disabled = false;
+      }
+    }
+
+    function handleAddGhostSlot(gIdx) {
+      if (reviewState) closeAttemptReview(1);
+      if (appStage !== 1) setStage(1);
+      const ghost = currentGhostSlots[gIdx];
+      if (!ghost) return;
+      if (placedPolys.length >= TOTAL_FACES) return;
+
+      placedPolys.push({
+        id: nextPolyId++,
+        type: ghost.type,
+        fixed: false,
+        verts: ghost.verts.map(v => [...v]),
+        centroid: [...ghost.centroid]
+      });
+
+      const dup = areAllFourConnected() ? checkDuplicateAttempt(placedPolys) : null;
+      if (dup) {
+        playWrongSound();
+      } else {
+        playTone(440 + placedPolys.length * 45, 0.09, 'sine', 0.12);
+      }
+      renderBoard();
+    }
+
+    function handleRemovePlacedPoly(pIdx) {
+      if (pIdx < 0 || pIdx >= placedPolys.length) return;
+      if (reviewState) closeAttemptReview(1);
+      if (appStage !== 1) setStage(1);
+      const removed = placedPolys.splice(pIdx, 1)[0];
+      activeTool = removed.type;
+      playTone(320, 0.08, 'sine', 0.1);
+      renderBoard();
+    }
+
+    function setStage(stage) {
+      appStage = stage;
+      const step1 = document.getElementById('stepIndicator1');
+      const step2 = document.getElementById('stepIndicator2');
+      const step3 = document.getElementById('stepIndicator3');
+
+      const waitingCard = document.getElementById('stage1WaitingCard');
+      const questionCard = document.getElementById('stage2QuestionCard');
+      const proofCard = document.getElementById('stage3ProofCard');
+
+      const activeClasses = 'rounded-xl px-3 py-2.5 border-2 border-indigo-600 bg-indigo-600 text-white font-bold text-xs sm:text-sm flex items-center gap-2 shadow-sm transition';
+      const doneClasses = 'rounded-xl px-3 py-2.5 border-2 border-emerald-500 bg-emerald-50 text-emerald-800 font-bold text-xs sm:text-sm flex items-center gap-2 transition';
+      const idleClasses = 'rounded-xl px-3 py-2.5 border-2 border-slate-200 bg-white/80 text-slate-500 font-bold text-xs sm:text-sm flex items-center gap-2 transition';
+
+      if (stage === 1) {
+        step1.className = activeClasses;
+        step2.className = idleClasses;
+        step3.className = idleClasses;
+        waitingCard.classList.remove('hidden');
+        questionCard.classList.add('hidden');
+        proofCard.classList.add('hidden');
+        renderBoard();
+      } else if (stage === 2) {
+        step1.className = doneClasses;
+        step2.className = activeClasses;
+        step3.className = idleClasses;
+        waitingCard.classList.add('hidden');
+        questionCard.classList.remove('hidden');
+        proofCard.classList.add('hidden');
+        renderBoard();
+      } else if (stage === 3) {
+        step1.className = doneClasses;
+        step2.className = doneClasses;
+        step3.className = activeClasses;
+        waitingCard.classList.add('hidden');
+        questionCard.classList.add('hidden');
+        proofCard.classList.remove('hidden');
+      }
+    }
+
+    // -------------------------------------------------------------
+    // Render Live Attempts Table & Summary Modal Table
+    // -------------------------------------------------------------
+    function renderAttemptsTables() {
+      const tbody = document.getElementById('attemptsTableBody');
+      const summaryTbody = document.getElementById('summaryModalTableBody');
+      const tableCountPill = document.getElementById('tableCountPill');
+
+      totalPredictions = attemptHistory.length;
+      correctPredictions = attemptHistory.filter(item => item.wasRight).length;
+      wrongPredictions = attemptHistory.filter(item => !item.wasRight).length;
+      validNetsDiscovered = attemptHistory.filter(item => item.isValidPyramid === true).length;
+      invalidNetsDiscovered = attemptHistory.filter(item => item.isValidPyramid === false).length;
+
+      document.getElementById('correctCountBadge').textContent = String(correctPredictions);
+      document.getElementById('wrongCountBadge').textContent = String(wrongPredictions);
+      document.getElementById('totalAttemptsBadge').textContent = String(totalPredictions);
+
+      document.getElementById('tableFooterRight').textContent = String(correctPredictions);
+      document.getElementById('tableFooterWrong').textContent = String(wrongPredictions);
+
+      document.getElementById('summaryTotalAttempts').textContent = String(totalPredictions);
+      document.getElementById('summaryRightCount').textContent = String(correctPredictions);
+      document.getElementById('summaryWrongCount').textContent = String(wrongPredictions);
+
+      document.getElementById('validNetsCountBadge').textContent = String(validNetsDiscovered);
+      document.getElementById('invalidNetsCountBadge').textContent = String(invalidNetsDiscovered);
+
+      document.getElementById('tableFooterValidNets').textContent = String(validNetsDiscovered);
+      document.getElementById('tableFooterInvalidNets').textContent = String(invalidNetsDiscovered);
+
+      document.getElementById('summaryValidNetsCount').textContent = String(validNetsDiscovered);
+      document.getElementById('summaryInvalidNetsCount').textContent = String(invalidNetsDiscovered);
+
+      tableCountPill.textContent = attemptHistory.length === 1 ? 'סידור 1' : `${attemptHistory.length} סידורים`;
+
+      if (attemptHistory.length === 0) {
+        tbody.innerHTML = `
+          <tr id="emptyTableRow">
+            <td colspan="5" class="py-10 px-4 text-center text-slate-400 font-medium">
+              עדיין לא נבדקו סידורים.<br/>סדרו 3 ריבועים ו־2 משולשים ובדקו את ההשערה הראשונה שלכם!
+            </td>
+          </tr>`;
+        summaryTbody.innerHTML = `
+          <tr>
+            <td colspan="5" class="py-8 px-4 text-center text-slate-400 font-medium">
+              לא נבדקו סידורים עדיין.
+            </td>
+          </tr>`;
+        return;
+      }
+
+      tbody.innerHTML = '';
+      summaryTbody.innerHTML = '';
+
+      attemptHistory.forEach((item) => {
+        const isReviewingThis = Boolean(reviewState && reviewState.attemptNum === item.attemptNum);
+
+        const guessBadge = item.guessedYes
+          ? `<span class="inline-block px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 font-bold text-[11px]">כן</span>`
+          : `<span class="inline-block px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-bold text-[11px]">לא</span>`;
+
+        const actualGroupBadge = item.isValidPyramid
+          ? `<span class="inline-block px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-extrabold text-[11px]">✅ נסגר</span>`
+          : `<span class="inline-block px-2 py-0.5 rounded-md bg-amber-50 text-amber-900 border border-amber-200 font-bold text-[11px]">✖️ לא נסגר</span>`;
+
+        const verdictBadge = item.wasRight
+          ? `<span class="font-extrabold text-emerald-600 text-xs">✅ צדקתי</span>`
+          : `<span class="font-extrabold text-rose-600 text-xs">❌ לא צדקתי</span>`;
+
+        const rowHtml = `
+          <td class="py-2 px-1.5 text-center font-extrabold text-slate-600">${item.attemptNum}</td>
+          <td class="py-2 px-1.5">
+            <img src="${item.snapshotDataUrl}" alt="סידור ${item.attemptNum}" class="w-16 h-12 object-contain rounded-lg border border-slate-200 bg-slate-50 shadow-sm" />
+          </td>
+          <td class="py-2 px-1.5">${guessBadge}</td>
+          <td class="py-2 px-1.5">${actualGroupBadge}</td>
+          <td class="py-2 px-1.5">${verdictBadge}</td>
+        `;
+
+        const tr1 = document.createElement('tr');
+        tr1.className = isReviewingThis
+          ? 'bg-sky-50 ring-2 ring-inset ring-sky-400 cursor-pointer transition'
+          : 'hover:bg-indigo-50/60 cursor-pointer transition';
+        tr1.title = 'לחצו לצפייה חוזרת בסידור ובהנפשת הקיפול';
+        tr1.innerHTML = rowHtml;
+        tr1.addEventListener('click', () => openAttemptReview(item.attemptNum));
+        tbody.appendChild(tr1);
+
+        const tr2 = document.createElement('tr');
+        tr2.className = 'hover:bg-slate-50/80 transition';
+        tr2.innerHTML = rowHtml;
+        summaryTbody.appendChild(tr2);
+      });
+    }
+
+    // -------------------------------------------------------------
+    // 3D Folding Engine (Three.js) for Square Pyramid (J1)
+    // -------------------------------------------------------------
+    let scene = null;
+    let camera = null;
+    let renderer = null;
+    let rootNetGroup = null;
+    let foldHinges = [];
+    let missingFaceOutlines = [];
+    let animFrameId = null;
+    let foldProgress = 0;
+    let isAnimatingFold = false;
+    let currentNetResult = null;
+
+    let camTheta = 0.65;
+    let camPhi = 0.85;
+    let camRadius = 5.2;
+    let isDragging3D = false;
+    let prevPointer = { x: 0, y: 0 };
+
+    function initThreeIfNeeded() {
+      const container = document.getElementById('threeContainer');
+      if (renderer) {
+        resizeThree();
+        return;
+      }
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0f172a);
+
+      const width = container.clientWidth || 400;
+      const height = container.clientHeight || 270;
+      camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
+      updateCameraPosition();
+
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      container.innerHTML = '';
+      container.appendChild(renderer.domElement);
+
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.78);
+      scene.add(ambientLight);
+
+      const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.65);
+      dirLight1.position.set(5, 9, 6);
+      scene.add(dirLight1);
+
+      const dirLight2 = new THREE.DirectionalLight(0x93c5fd, 0.35);
+      dirLight2.position.set(-6, 4, -5);
+      scene.add(dirLight2);
+
+      const gridHelper = new THREE.GridHelper(8, 8, 0x334155, 0x1e293b);
+      gridHelper.position.y = -0.03;
+      scene.add(gridHelper);
+
+      const domEl = renderer.domElement;
+      domEl.addEventListener('pointerdown', (e) => {
+        isDragging3D = true;
+        prevPointer = { x: e.clientX, y: e.clientY };
+        domEl.setPointerCapture(e.pointerId);
+      });
+      domEl.addEventListener('pointermove', (e) => {
+        if (!isDragging3D) return;
+        const dx = e.clientX - prevPointer.x;
+        const dy = e.clientY - prevPointer.y;
+        prevPointer = { x: e.clientX, y: e.clientY };
+        camTheta -= dx * 0.0085;
+        camPhi = Math.max(0.2, Math.min(1.48, camPhi - dy * 0.0085));
+        updateCameraPosition();
+        renderThreeScene();
+      });
+      domEl.addEventListener('pointerup', () => {
+        isDragging3D = false;
+      });
+      domEl.addEventListener('pointercancel', () => {
+        isDragging3D = false;
+      });
+
+      window.addEventListener('resize', resizeThree);
+    }
+
+    function updateCameraPosition() {
+      if (!camera) return;
+      const targetY = 0.32;
+      camera.position.x = camRadius * Math.sin(camPhi) * Math.sin(camTheta);
+      camera.position.y = targetY + camRadius * Math.cos(camPhi);
+      camera.position.z = camRadius * Math.sin(camPhi) * Math.cos(camTheta);
+      camera.lookAt(0, targetY, 0);
+    }
+
+    function resizeThree() {
+      if (!renderer || !camera) return;
+      const container = document.getElementById('threeContainer');
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (w > 0 && h > 0) {
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+        renderThreeScene();
+      }
+    }
+
+    function createBadgeTexture(labelStr, bgHex, isWarning = false) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 128;
+      canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+
+      ctx.beginPath();
+      ctx.arc(64, 64, 56, 0, Math.PI * 2);
+      ctx.fillStyle = isWarning ? '#fef08a' : 'rgba(255, 255, 255, 0.94)';
+      ctx.fill();
+      ctx.lineWidth = isWarning ? 8 : 5;
+      ctx.strokeStyle = isWarning ? '#dc2626' : bgHex;
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 58px Rubik, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(labelStr, 64, 68);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    function createFaceNodeMesh3D(poly, faceIdx, displayNum) {
+      const c2d = computeCentroid2D(poly.verts);
+      const centroid = new THREE.Vector3(c2d[0], 0, c2d[1]);
+
+      const localVerts = poly.verts.map(v => new THREE.Vector3(v[0] - c2d[0], 0, v[1] - c2d[1]));
+      const shape = new THREE.Shape();
+      shape.moveTo(localVerts[0].x, -localVerts[0].z);
+      for (let i = 1; i < localVerts.length; i++) {
+        shape.lineTo(localVerts[i].x, -localVerts[i].z);
+      }
+      shape.closePath();
+
+      const extrudeSettings = { depth: 0.025, bevelEnabled: false };
+      const geom = new THREE.ExtrudeGeometry(shape, extrudeSettings);
+      geom.rotateX(-Math.PI / 2);
+      geom.translate(0, -0.0125, 0);
+
+      const colorObj = FACE_COLORS[faceIdx % FACE_COLORS.length];
+      const mat = new THREE.MeshStandardMaterial({
+        color: colorObj.hex,
+        roughness: 0.38,
+        metalness: 0.08
+      });
+
+      const mesh = new THREE.Mesh(geom, mat);
+      const borderMat = new THREE.LineBasicMaterial({ color: 0xffffff, linewidth: 2 });
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geom), borderMat);
+      mesh.add(edges);
+
+      const tex = createBadgeTexture(String(displayNum), colorObj.hex, false);
+      const badgeRadius = poly.type === 'S' ? 0.20 : 0.16;
+      const badgeGeom = new THREE.CircleGeometry(badgeRadius, 24);
+      const badgeMatTop = new THREE.MeshBasicMaterial({ map: tex, transparent: true });
+      const badgeMatBot = new THREE.MeshBasicMaterial({ map: tex, transparent: true });
+
+      const topDisc = new THREE.Mesh(badgeGeom, badgeMatTop);
+      topDisc.rotation.x = -Math.PI / 2;
+      topDisc.position.y = 0.016;
+
+      const bottomDisc = new THREE.Mesh(badgeGeom, badgeMatBot);
+      bottomDisc.rotation.x = Math.PI / 2;
+      bottomDisc.position.y = -0.016;
+
+      const holder = new THREE.Group();
+      holder.add(mesh);
+      holder.add(topDisc);
+      holder.add(bottomDisc);
+
+      return { holder, centroid, borderMat, topDisc, bottomDisc, colorHex: colorObj.hex, type: poly.type, displayNum };
+    }
+
+    function buildFoldingTreeAndEvaluate() {
+      initThreeIfNeeded();
+
+      if (rootNetGroup) {
+        scene.remove(rootNetGroup);
+      }
+      rootNetGroup = new THREE.Group();
+      scene.add(rootNetGroup);
+      foldHinges = [];
+      missingFaceOutlines = [];
+
+      const foldPolys = normalizePrismToSquareFrame(placedPolys);
+      const nodeGroups = new Map();
+
+      const rootNode = createFaceNodeMesh3D(foldPolys[0], foldPolys[0].origIdx, foldPolys[0].origIdx + 1);
+      rootNetGroup.add(rootNode.holder);
+      nodeGroups.set(0, { ...rootNode, childGroup: rootNode.holder });
+
+      const visited = new Set([0]);
+      const queue = [0];
+      const childrenMap = new Map();
+      for (let i = 0; i < foldPolys.length; i++) childrenMap.set(i, []);
+
+      while (queue.length > 0) {
+        const curr = queue.shift();
+        for (let j = 1; j < foldPolys.length; j++) {
+          if (visited.has(j)) continue;
+          const shared = getSharedEdge2D(foldPolys[curr], foldPolys[j]);
+          if (shared) {
+            visited.add(j);
+            childrenMap.get(curr).push({ childIdx: j, edgeA: shared[0], edgeB: shared[1] });
+            queue.push(j);
+          }
+        }
+      }
+
+      function attachSubtree(parentGroup, parentOriginWorld, parentIdx, childIdx, edgeA, edgeB) {
+        const childPoly = foldPolys[childIdx];
+        const origIdx = childPoly.origIdx;
+        const node = createFaceNodeMesh3D(childPoly, origIdx, origIdx + 1);
+
+        const MWorld = new THREE.Vector3(
+          (edgeA[0] + edgeB[0]) / 2,
+          0,
+          (edgeA[1] + edgeB[1]) / 2
+        );
+
+        const dVec = node.centroid.clone().sub(MWorld);
+        const axis = new THREE.Vector3(-dVec.z, 0, dVec.x).normalize();
+
+        const hingeGroup = new THREE.Group();
+        hingeGroup.position.copy(MWorld.clone().sub(parentOriginWorld));
+        parentGroup.add(hingeGroup);
+
+        const childGroup = new THREE.Group();
+        childGroup.position.copy(node.centroid.clone().sub(MWorld));
+        childGroup.add(node.holder);
+        hingeGroup.add(childGroup);
+
+        nodeGroups.set(childIdx, { ...node, childGroup });
+
+        const pType = foldPolys[parentIdx].type;
+        const cType = childPoly.type;
+        let maxAngle = THETA_SQ_TO_TRI;
+        if (pType === 'S' && cType === 'S') maxAngle = THETA_SQ_TO_SQ;
+        else if (pType === 'T' && cType === 'T') maxAngle = THETA_TRI_TO_TRI;
+
+        foldHinges.push({
+          hingeGroup,
+          axis,
+          maxAngle,
+          childIdx,
+          origIdx,
+          overlapRank: 0
+        });
+
+        const grandChildren = childrenMap.get(childIdx) || [];
+        grandChildren.forEach(({ childIdx: gcIdx, edgeA: gA, edgeB: gB }) => {
+          attachSubtree(childGroup, node.centroid, childIdx, gcIdx, gA, gB);
+        });
+      }
+
+      (childrenMap.get(0) || []).forEach(({ childIdx, edgeA, edgeB }) => {
+        attachSubtree(rootNetGroup, new THREE.Vector3(0, 0, 0), 0, childIdx, edgeA, edgeB);
+      });
+
+      setFoldAngle(1.0);
+      rootNetGroup.updateMatrixWorld(true);
+
+      const H = Math.sqrt(3) / 2;
+      const orientA = [
+        { id: 0, type: 'S', center: new THREE.Vector3(-0.25, H / 2, 0), verts: [new THREE.Vector3(-0.5,0,-0.5), new THREE.Vector3(0,H,-0.5), new THREE.Vector3(0,H,0.5), new THREE.Vector3(-0.5,0,0.5)] },
+        { id: 1, type: 'S', center: new THREE.Vector3(0.25, H / 2, 0), verts: [new THREE.Vector3(0.5,0,-0.5), new THREE.Vector3(0.5,0,0.5), new THREE.Vector3(0,H,0.5), new THREE.Vector3(0,H,-0.5)] },
+        { id: 2, type: 'T', center: new THREE.Vector3(0, H / 3, -0.5), verts: [new THREE.Vector3(-0.5,0,-0.5), new THREE.Vector3(0.5,0,-0.5), new THREE.Vector3(0,H,-0.5)] },
+        { id: 3, type: 'T', center: new THREE.Vector3(0, H / 3, 0.5), verts: [new THREE.Vector3(-0.5,0,0.5), new THREE.Vector3(0.5,0,0.5), new THREE.Vector3(0,H,0.5)] },
+      ];
+      const orientB = [
+        { id: 0, type: 'S', center: new THREE.Vector3(0, H / 2, -0.25), verts: [new THREE.Vector3(-0.5,0,-0.5), new THREE.Vector3(0.5,0,-0.5), new THREE.Vector3(0.5,H,0), new THREE.Vector3(-0.5,H,0)] },
+        { id: 1, type: 'S', center: new THREE.Vector3(0, H / 2, 0.25), verts: [new THREE.Vector3(-0.5,0,0.5), new THREE.Vector3(0.5,0,0.5), new THREE.Vector3(0.5,H,0), new THREE.Vector3(-0.5,H,0)] },
+        { id: 2, type: 'T', center: new THREE.Vector3(-0.5, H / 3, 0), verts: [new THREE.Vector3(-0.5,0,-0.5), new THREE.Vector3(-0.5,0,0.5), new THREE.Vector3(-0.5,H,0)] },
+        { id: 3, type: 'T', center: new THREE.Vector3(0.5, H / 3, 0), verts: [new THREE.Vector3(0.5,0,-0.5), new THREE.Vector3(0.5,0,0.5), new THREE.Vector3(0.5,H,0)] },
+      ];
+
+      const foldedEntries = [];
+      for (let i = 0; i < foldPolys.length; i++) {
+        const worldPos = new THREE.Vector3();
+        nodeGroups.get(i).childGroup.getWorldPosition(worldPos);
+        foldedEntries.push({
+          foldIdx: i,
+          origIdx: foldPolys[i].origIdx,
+          type: foldPolys[i].type,
+          worldPos
+        });
+      }
+
+      function scoreOrientation(orientFaces) {
+        let hits = new Map();
+        let off = [];
+        for (const fe of foldedEntries) {
+          if (fe.foldIdx === 0) continue;
+          let matchedId = -1;
+          for (const ef of orientFaces) {
+            if (ef.type === fe.type && fe.worldPos.distanceTo(ef.center) < 0.08) {
+              matchedId = ef.id;
+              break;
+            }
+          }
+          if (matchedId !== -1) {
+            if (!hits.has(matchedId)) hits.set(matchedId, []);
+            hits.get(matchedId).push(fe.origIdx);
+          } else {
+            off.push(fe.origIdx + 1);
+          }
+        }
+        return { hits, off, matchCount: hits.size };
+      }
+
+      const evalA = scoreOrientation(orientA);
+      const evalB = scoreOrientation(orientB);
+      const useA = evalA.matchCount >= evalB.matchCount;
+      const expectedFaces = useA ? orientA : orientB;
+      const bestEval = useA ? evalA : evalB;
+
+      const faceHits = bestEval.hits;
+      const offPrismFaces = bestEval.off;
+
+      const overlappingPairs = [];
+      const problemOrigIndices = new Set();
+      const clustered = new Set();
+      for (let i = 0; i < foldedEntries.length; i++) {
+        if (clustered.has(i)) continue;
+        const group = [foldedEntries[i]];
+        for (let j = i + 1; j < foldedEntries.length; j++) {
+          if (foldedEntries[i].worldPos.distanceTo(foldedEntries[j].worldPos) < 0.08) {
+            group.push(foldedEntries[j]);
+            clustered.add(j);
+          }
+        }
+        if (group.length > 1) {
+          overlappingPairs.push(group.map(g => g.origIdx + 1).sort((a, b) => a - b));
+          group.forEach((g, rank) => {
+            problemOrigIndices.add(g.origIdx);
+            const hingeItem = foldHinges.find(h => h.origIdx === g.origIdx);
+            if (hingeItem) hingeItem.overlapRank = rank;
+          });
+        }
+      }
+
+      offPrismFaces.forEach(num => problemOrigIndices.add(num - 1));
+
+      for (const [fIdx, node] of nodeGroups.entries()) {
+        const origIdx = foldPolys[fIdx].origIdx;
+        if (problemOrigIndices.has(origIdx)) {
+          node.borderMat.color.setHex(0xfef08a);
+          const warnTex = createBadgeTexture(String(origIdx + 1), FACE_COLORS[origIdx % FACE_COLORS.length].hex, true);
+          node.topDisc.material.map = warnTex;
+          node.bottomDisc.material.map = warnTex;
+          node.topDisc.material.needsUpdate = true;
+          node.bottomDisc.material.needsUpdate = true;
+        }
+      }
+
+      const missingFaces = expectedFaces.filter(ef => !faceHits.has(ef.id));
+      missingFaces.forEach(mf => {
+        const loopPts = [...mf.verts, mf.verts[0].clone()];
+        const holeGeom = new THREE.BufferGeometry().setFromPoints(loopPts);
+        const lineMat = new THREE.LineBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0 });
+        const lineLoop = new THREE.Line(holeGeom, lineMat);
+        rootNetGroup.add(lineLoop);
+        missingFaceOutlines.push(lineMat);
+      });
+
+      setFoldAngle(0);
+      renderThreeScene();
+
+      const isValidPrism = missingFaces.length === 0 && overlappingPairs.length === 0 && offPrismFaces.length === 0;
+      return {
+        isValidPyramid: isValidPrism,
+        overlappingPairs,
+        offPyramidTriangles: offPrismFaces,
+        missingCount: missingFaces.length
+      };
+    }
+
+    function setFoldAngle(progress) {
+      foldProgress = Math.max(0, Math.min(1, progress));
+
+      foldHinges.forEach(h => {
+        const overlapOffset = h.overlapRank > 0 ? (h.overlapRank * 0.08 * foldProgress) : 0;
+        const angle = foldProgress * h.maxAngle - overlapOffset;
+        h.hingeGroup.setRotationFromAxisAngle(h.axis, angle);
+      });
+
+      const holeOpacity = foldProgress > 0.8 ? (foldProgress - 0.8) * 5 : 0;
+      missingFaceOutlines.forEach(mat => {
+        mat.opacity = holeOpacity;
+      });
+
+      const slider = document.getElementById('foldSlider');
+      const label = document.getElementById('foldPercentLabel');
+      const pct = Math.round(foldProgress * 100);
+      if (slider) slider.value = String(pct);
+      if (label) {
+        if (pct === 0) label.textContent = '0% (פרוס לגמרי)';
+        else if (pct === 100) label.textContent = '100% (מקופל)';
+        else label.textContent = `${pct}%`;
+      }
+    }
+
+    function renderThreeScene() {
+      if (renderer && scene && camera) {
+        renderer.render(scene, camera);
+      }
+    }
+
+    function startFoldAnimation(onComplete) {
+      if (animFrameId) {
+        cancelAnimationFrame(animFrameId);
+        animFrameId = null;
+      }
+      isAnimatingFold = true;
+      setFoldAngle(0);
+      renderThreeScene();
+
+      const startTime = performance.now();
+      const duration = 2000;
+
+      function step(now) {
+        const elapsed = now - startTime;
+        const rawT = Math.min(1, elapsed / duration);
+        const eased = rawT < 0.5
+          ? 4 * rawT * rawT * rawT
+          : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
+
+        setFoldAngle(eased);
+        camTheta += 0.004;
+        updateCameraPosition();
+        renderThreeScene();
+
+        if (rawT < 1) {
+          animFrameId = requestAnimationFrame(step);
+        } else {
+          isAnimatingFold = false;
+          animFrameId = null;
+          if (onComplete) onComplete();
+        }
+      }
+
+      animFrameId = requestAnimationFrame(step);
+    }
+
+    // -------------------------------------------------------------
+    // Handling Student Answer, Recording in Table & Showing Proof
+    // -------------------------------------------------------------
+    function formatHebrewNumberList(nums) {
+      if (nums.length <= 1) return nums.join('');
+      if (nums.length === 2) return `${nums[0]} ו־${nums[1]}`;
+      return `${nums.slice(0, -1).join(', ')} ו־${nums[nums.length - 1]}`;
+    }
+
+    function formatPrismProofText(overlappingPairs, offPrismFaces, missingCount) {
+      const missingShort = missingCount === 1
+        ? 'חסרה פאה אחת כדי לסגור את המנסרה'
+        : `חסרות ${missingCount} פאות כדי לסגור את המנסרה`;
+      const missingInline = missingCount === 1
+        ? 'חסרה פאה אחת (מסומנת במסגרת אדומה)'
+        : `חסרות ${missingCount} פאות (מסומנות במסגרת אדומה)`;
+
+      if (overlappingPairs.length > 0 && offPrismFaces.length > 0) {
+        const pairText = overlappingPairs.map(g => `פאות ${formatHebrewNumberList(g)}`).join(' וכן ');
+        const offText = offPrismFaces.length === 1
+          ? `פאה ${offPrismFaces[0]}`
+          : `פאות ${formatHebrewNumberList(offPrismFaces)}`;
+        return {
+          explanation: `הסידור הזה אינו נסגר למנסרה משולשת (לכן אינו פריסה)! בזמן הקיפול ${pairText} חופפות זו לזו, ו${offText} מתקפלת מחוץ לפאות המנסרה — ולכן ${missingInline}.`,
+          badge: `⚠️ הוכחה: ${pairText} חופפות ו${offText} סוטה מפאות המנסרה, ולכן ${missingShort}!`
+        };
+      }
+      if (overlappingPairs.length > 0) {
+        const pairText = overlappingPairs.map(g => `פאות ${formatHebrewNumberList(g)}`).join(' וכן ');
+        return {
+          explanation: `הסידור הזה אינו נסגר למנסרה משולשת (לכן אינו פריסה)! בזמן הקיפול ${pairText} מתקפלות לאותו מקום בדיוק (חופפות), ולכן ${missingInline}.`,
+          badge: `⚠️ הוכחה: ${pairText} חופפות זו לזו, ולכן ${missingShort}!`
+        };
+      }
+      const offText = offPrismFaces.length === 1
+        ? `פאה ${offPrismFaces[0]} מתקפלת`
+        : `פאות ${formatHebrewNumberList(offPrismFaces)} מתקפלות`;
+      return {
+        explanation: `הסידור הזה אינו נסגר למנסרה משולשת (לכן אינו פריסה)! בזמן הקיפול ${offText} בכיוון שאינו מתיישב עם פאות המנסרה, ולכן ${missingInline}.`,
+        badge: `⚠️ הוכחה: ${offText} מחוץ לפאות המנסרה, ולכן ${missingShort}!`
+      };
+    }
+
+    function updateStage3VerdictBanner(answeredYes, isValidPrism, overlappingPairs, offPrismFaces, missingCount, isReviewMode = false) {
+      const verdictBanner = document.getElementById('verdictBanner');
+      const verdictIcon = document.getElementById('verdictIcon');
+      const verdictTitle = document.getElementById('verdictTitle');
+      const verdictSubtitle = document.getElementById('verdictSubtitle');
+      const collisionBadge = document.getElementById('collisionBadge');
+      const studentWasRight = (answeredYes === isValidPrism);
+
+      let proofExplanation = '';
+      if (isValidPrism) {
+        proofExplanation = 'הסידור הזה הוא פריסה של מנסרה משולשת! כל 3 הריבועים ו־2 המשולשים התקפלו וסגרו את המנסרה ללא חפיפה.';
+        collisionBadge.classList.add('hidden');
+      } else {
+        const { explanation, badge } = formatPrismProofText(overlappingPairs, offPrismFaces, missingCount);
+        proofExplanation = explanation;
+        collisionBadge.classList.remove('hidden');
+        document.getElementById('collisionBadgeText').textContent = badge;
+      }
+
+      if (studentWasRight) {
+        verdictBanner.className = 'rounded-xl p-3 mb-3 border flex items-start gap-2.5 bg-emerald-50 border-emerald-300 text-emerald-950';
+        verdictIcon.textContent = isReviewMode ? '🔁' : '🎉';
+        verdictTitle.textContent = isReviewMode
+          ? `בסידור הזה שיערתם "${answeredYes ? 'כן, נסגר' : 'לא נסגר'}" — וצדקתם!`
+          : `כל הכבוד! צדקתם בהשערה שלכם (${answeredYes ? 'כן, נסגר' : 'לא נסגר'})!`;
+        verdictSubtitle.textContent = proofExplanation;
+      } else {
+        verdictBanner.className = 'rounded-xl p-3 mb-3 border flex items-start gap-2.5 bg-amber-50 border-amber-300 text-amber-950';
+        verdictIcon.textContent = isReviewMode ? '🔁' : '🧐';
+        verdictTitle.textContent = isReviewMode
+          ? `בסידור הזה שיערתם "${answeredYes ? 'כן' : 'לא'}", אך ההנפשה מוכיחה אחרת:`
+          : `שיערתם "${answeredYes ? 'כן' : 'לא'}", אך ההנפשה מוכיחה אחרת:`;
+        verdictSubtitle.textContent = proofExplanation;
+      }
+    }
+
+    function openAttemptReview(attemptNum) {
+      const item = attemptHistory.find(x => x.attemptNum === attemptNum);
+      if (!item) return;
+
+      if (animFrameId) {
+        cancelAnimationFrame(animFrameId);
+        animFrameId = null;
+      }
+
+      if (!reviewState) {
+        reviewState = {
+          attemptNum,
+          savedPlacedPolys: placedPolys.map(p => ({
+            id: p.id,
+            type: p.type,
+            fixed: Boolean(p.fixed),
+            verts: p.verts.map(v => [...v]),
+            centroid: [...p.centroid]
+          })),
+          savedStage: appStage
+        };
+      } else {
+        reviewState.attemptNum = attemptNum;
+      }
+
+      placedPolys = item.polys.map((p, idx) => ({
+        id: idx + 1,
+        type: p.type,
+        fixed: idx === 0,
+        verts: p.verts.map(v => [...v]),
+        centroid: [...p.centroid]
+      }));
+
+      setStage(3);
+      renderBoard();
+      renderAttemptsTables();
+
+      const reviewBanner = document.getElementById('reviewModeBanner');
+      const reviewLabel = document.getElementById('reviewModeLabel');
+      reviewLabel.textContent = `צפייה חוזרת בסידור מס' ${item.attemptNum}`;
+      reviewBanner.classList.remove('hidden');
+
+      requestAnimationFrame(() => {
+        currentNetResult = buildFoldingTreeAndEvaluate();
+        resizeThree();
+        updateStage3VerdictBanner(
+          item.guessedYes,
+          currentNetResult.isValidPyramid,
+          currentNetResult.overlappingPairs,
+          currentNetResult.offPyramidTriangles,
+          currentNetResult.missingCount,
+          true
+        );
+        playTone(440, 0.1, 'sine', 0.1);
+        startFoldAnimation();
+      });
+    }
+
+    function closeAttemptReview(overrideStage = null) {
+      if (!reviewState) return;
+      if (animFrameId) {
+        cancelAnimationFrame(animFrameId);
+        animFrameId = null;
+      }
+      const prev = reviewState;
+      reviewState = null;
+
+      document.getElementById('reviewModeBanner').classList.add('hidden');
+      placedPolys = prev.savedPlacedPolys.map(p => ({
+        id: p.id,
+        type: p.type,
+        fixed: Boolean(p.fixed),
+        verts: p.verts.map(v => [...v]),
+        centroid: [...p.centroid]
+      }));
+      const targetStage = overrideStage !== null ? overrideStage : prev.savedStage;
+      setStage(targetStage);
+      renderBoard();
+      renderAttemptsTables();
+    }
+
+    function handleStudentPrediction(answeredYes) {
+      if (reviewState) closeAttemptReview(2);
+      studentAnswer = answeredYes;
+      setStage(3);
+
+      requestAnimationFrame(() => {
+        currentNetResult = buildFoldingTreeAndEvaluate();
+        resizeThree();
+
+        const verdictBanner = document.getElementById('verdictBanner');
+        const verdictIcon = document.getElementById('verdictIcon');
+        const verdictTitle = document.getElementById('verdictTitle');
+        const verdictSubtitle = document.getElementById('verdictSubtitle');
+        const collisionBadge = document.getElementById('collisionBadge');
+
+        collisionBadge.classList.add('hidden');
+        verdictBanner.className = 'rounded-xl p-3 mb-3 border flex items-start gap-2.5 bg-indigo-50 border-indigo-200 text-indigo-900';
+        verdictIcon.textContent = '🔄';
+        verdictTitle.textContent = `מקפל את 5 הפאות כדי לבדוק את ההשערה שלכם (${answeredYes ? '"כן, נסגר"' : '"לא נסגר"'})...`;
+        verdictSubtitle.textContent = 'צפו בקיפול התלת־ממדי של הפאות סביב הצלעות המשותפות שלהן.';
+
+        playTone(400, 0.15, 'sine', 0.1);
+
+        const polysCopy = placedPolys.map(p => ({
+          type: p.type,
+          verts: p.verts.map(v => [...v]),
+          centroid: [...p.centroid]
+        }));
+        const snapshotDataUrl = createNetSnapshotDataUrl(polysCopy);
+        const { isValidPyramid, overlappingPairs, offPyramidTriangles, missingCount } = currentNetResult;
+        const studentWasRight = (answeredYes === isValidPyramid);
+
+        if (!checkDuplicateAttempt(polysCopy)) {
+          attemptHistory.push({
+            attemptNum: attemptHistory.length + 1,
+            polys: polysCopy,
+            snapshotDataUrl,
+            guessedYes: answeredYes,
+            isValidPyramid: Boolean(isValidPyramid),
+            wasRight: Boolean(studentWasRight)
+          });
+          renderAttemptsTables();
+        }
+
+        startFoldAnimation(() => {
+          if (studentWasRight) playCelebrationSound();
+          else playWrongSound();
+          updateStage3VerdictBanner(answeredYes, isValidPyramid, overlappingPairs, offPyramidTriangles, missingCount, false);
+        });
+      });
+    }
+
+    // -------------------------------------------------------------
+    // 6-per-Row PNG & Pure-JS Multi-Page PDF Report Generator
+    // -------------------------------------------------------------
+    function roundRectCanvas(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function drawPrismNetOnCanvas(ctx, polys, x1, y1, x2, y2) {
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      polys.forEach(p => {
+        p.verts.forEach(v => {
+          if (v[0] < minX) minX = v[0];
+          if (v[0] > maxX) maxX = v[0];
+          if (v[1] < minY) minY = v[1];
+          if (v[1] > maxY) maxY = v[1];
+        });
+      });
+      const bw = Math.max(1e-3, maxX - minX);
+      const bh = Math.max(1e-3, maxY - minY);
+      const pad = 12;
+      const scale = Math.min((x2 - x1 - pad * 2) / bw, (y2 - y1 - pad * 2) / bh);
+      const cxBox = (x1 + x2) / 2;
+      const cyBox = (y1 + y2) / 2;
+      const cxNet = (minX + maxX) / 2;
+      const cyNet = (minY + maxY) / 2;
+
+      const sqColors = ['#1e293b', '#334155', '#475569'];
+      const triColors = ['#ef4444', '#f59e0b'];
+      let sqIdx = 0, triIdx = 0;
+
+      polys.forEach((p, idx) => {
+        const isSquare = (p.type === 'S');
+        const fill = isSquare ? sqColors[sqIdx++ % sqColors.length] : triColors[triIdx++ % triColors.length];
+
+        ctx.beginPath();
+        p.verts.forEach((v, vi) => {
+          const px = cxBox + (v[0] - cxNet) * scale;
+          const py = cyBox + (v[1] - cyNet) * scale;
+          if (vi === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        const tx = cxBox + (p.centroid[0] - cxNet) * scale;
+        const ty = cyBox + (p.centroid[1] - cyNet) * scale;
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `700 ${Math.max(10, Math.round(scale * 0.24))}px Rubik, Arial, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(idx + 1), tx, ty + 0.5);
+      });
+    }
+
+    function renderPngReportPage(itemsSlice, pageNum, totalPages) {
+      const cols = 6;
+      const pad = 36;
+      const gap = 16;
+      const cardW = 210;
+      const cardH = 225;
+      const headerH = 195;
+      const rows = Math.max(1, Math.ceil(itemsSlice.length / cols));
+      const W = pad * 2 + cols * cardW + (cols - 1) * gap;
+      const H = pad * 2 + headerH + rows * cardH + (rows - 1) * gap + 42;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      ctx.direction = 'rtl';
+
+      ctx.fillStyle = '#f1f5f9';
+      ctx.fillRect(0, 0, W, H);
+
+      roundRectCanvas(ctx, 14, 14, W - 28, H - 28, 22);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = '#1e1b4b';
+      ctx.font = '800 30px Rubik, Arial, sans-serif';
+      const pageSuffix = totalPages > 1 ? ` (עמוד ${pageNum} מתוך ${totalPages})` : '';
+      ctx.fillText(`דוח תוצאות: חקר סידורים ופריסות של מנסרה משולשת${pageSuffix}`, W - pad, pad);
+
+      ctx.fillStyle = '#475569';
+      ctx.font = '500 17px Rubik, Arial, sans-serif';
+      ctx.fillText(
+        `שם התלמיד/ה: ${studentName || '—'}  |  כיתה: ${studentClass || '—'}  |  ${getFormattedDateTime()}`,
+        W - pad,
+        pad + 44
+      );
+
+      const pills = [
+        [String(totalPredictions), 'סה"כ סידורים שנבדקו', '#f8fafc', '#cbd5e1', '#0f172a'],
+        [String(correctPredictions), 'צדקתי', '#f0fdf4', '#bbf7d0', '#15803d'],
+        [String(wrongPredictions), 'לא צדקתי', '#fef2f2', '#fecaca', '#b91c1c'],
+        [String(validNetsDiscovered), 'פריסות של מנסרה', '#eef2ff', '#c7d2fe', '#4338ca'],
+        [String(invalidNetsDiscovered), 'סידורים שאינם נסגרים', '#fffbeb', '#fde68a', '#b45309'],
+      ];
+      const pillGap = 14;
+      const pillW = (W - pad * 2 - pillGap * (pills.length - 1)) / pills.length;
+      const py = pad + 86;
+      pills.forEach(([val, lbl, bg, bd, fg], i) => {
+        const px2 = W - pad - i * (pillW + pillGap);
+        const px1 = px2 - pillW;
+        roundRectCanvas(ctx, px1, py, pillW, 76, 14);
+        ctx.fillStyle = bg;
+        ctx.fill();
+        ctx.strokeStyle = bd;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = fg;
+        ctx.font = '800 26px Rubik, Arial, sans-serif';
+        ctx.fillText(val, (px1 + px2) / 2, py + 26);
+        ctx.font = '700 14px Rubik, Arial, sans-serif';
+        ctx.fillText(lbl, (px1 + px2) / 2, py + 55);
+      });
+
+      const gyStart = pad + headerH;
+      itemsSlice.forEach((item, idx) => {
+        const r = Math.floor(idx / cols);
+        const c = idx % cols;
+        const cx2 = W - pad - c * (cardW + gap);
+        const cx1 = cx2 - cardW;
+        const cy1 = gyStart + r * (cardH + gap);
+        const cy2 = cy1 + cardH;
+        const isValid = Boolean(item.isValidPyramid);
+        const wasRight = Boolean(item.wasRight);
+
+        roundRectCanvas(ctx, cx1, cy1, cardW, cardH, 16);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.strokeStyle = isValid ? '#c7d2fe' : '#fde68a';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        roundRectCanvas(ctx, cx2 - 42, cy1 + 8, 34, 22, 7);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fill();
+        ctx.fillStyle = '#1e293b';
+        ctx.font = '700 12px Rubik, Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`#${item.attemptNum}`, cx2 - 25, cy1 + 19.5);
+
+        roundRectCanvas(ctx, cx1 + 8, cy1 + 8, 72, 22, 7);
+        ctx.fillStyle = isValid ? '#ecfdf5' : '#fffbeb';
+        ctx.fill();
+        ctx.strokeStyle = isValid ? '#a7f3d0' : '#fde68a';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = isValid ? '#047857' : '#b45309';
+        ctx.font = '700 12px Rubik, Arial, sans-serif';
+        ctx.fillText(isValid ? 'נסגר' : 'לא נסגר', cx1 + 44, cy1 + 19.5);
+
+        const boxY1 = cy1 + 38;
+        const boxY2 = cy2 - 58;
+        roundRectCanvas(ctx, cx1 + 8, boxY1, cardW - 16, boxY2 - boxY1, 10);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fill();
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        drawPrismNetOnCanvas(ctx, item.polys, cx1 + 10, boxY1 + 2, cx2 - 10, boxY2 - 2);
+
+        ctx.fillStyle = '#475569';
+        ctx.font = '500 13px Rubik, Arial, sans-serif';
+        ctx.fillText(`השערה: ${item.guessedYes ? 'כן' : 'לא'}`, (cx1 + cx2) / 2, cy2 - 41);
+
+        roundRectCanvas(ctx, cx1 + 12, cy2 - 29, cardW - 24, 21, 7);
+        ctx.fillStyle = wasRight ? '#f0fdf4' : '#fef2f2';
+        ctx.fill();
+        ctx.fillStyle = wasRight ? '#15803d' : '#b91c1c';
+        ctx.font = '700 13px Rubik, Arial, sans-serif';
+        ctx.fillText(wasRight ? '✓ צדקתי' : '✗ לא צדקתי', (cx1 + cx2) / 2, cy2 - 18);
+      });
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '500 13px Rubik, Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('נוצר בעזרת Gemini על ידי עינת קריסטל', W / 2, H - 28);
+
+      return canvas;
+    }
+
+    function showExportToast(msg, isError = false) {
+      const el = document.getElementById('printFallbackNotice');
+      if (!el) return;
+      el.className = isError
+        ? 'rounded-xl px-3.5 py-2.5 bg-amber-50 border border-amber-300 text-amber-950 text-xs font-bold text-center'
+        : 'rounded-xl px-3.5 py-2.5 bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-bold text-center';
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    function buildPdfBlobFromCanvases(canvases) {
+      const enc = new TextEncoder();
+      const parts = [];
+      const offsets = [0];
+      let cursor = 0;
+
+      function pushBytes(u8) { parts.push(u8); cursor += u8.byteLength; }
+      function pushStr(s) { pushBytes(enc.encode(s)); }
+      function startObj(id) { offsets[id] = cursor; pushStr(`${id} 0 obj\n`); }
+      function endObj() { pushStr('\nendobj\n'); }
+      function dataUrlToBytes(dataUrl) {
+        const b64 = dataUrl.split(',')[1];
+        const bin = atob(b64);
+        const u8 = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        return u8;
+      }
+
+      pushBytes(new Uint8Array([0x25,0x50,0x44,0x46,0x2D,0x31,0x2E,0x34,0x0A,0x25,0xE2,0xE3,0xCF,0xD3,0x0A]));
+
+      const n = canvases.length;
+      const kids = [];
+      for (let i = 0; i < n; i++) kids.push(`${5 + i * 3} 0 R`);
+
+      startObj(1);
+      pushStr('<< /Type /Catalog /Pages 2 0 R >>');
+      endObj();
+
+      startObj(2);
+      pushStr(`<< /Type /Pages /Kids [ ${kids.join(' ')} ] /Count ${n} >>`);
+      endObj();
+
+      const pageW = 841.89;
+      for (let i = 0; i < n; i++) {
+        const c = canvases[i];
+        const pageH = pageW * (c.height / c.width);
+        const jpgBytes = dataUrlToBytes(c.toDataURL('image/jpeg', 0.92));
+
+        const imgId = 3 + i * 3;
+        const cntId = 4 + i * 3;
+        const pgId = 5 + i * 3;
+
+        startObj(imgId);
+        pushStr(`<< /Type /XObject /Subtype /Image /Width ${c.width} /Height ${c.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpgBytes.byteLength} >>\nstream\n`);
+        pushBytes(jpgBytes);
+        pushStr('\nendstream');
+        endObj();
+
+        const contentStream = `q\n${pageW.toFixed(2)} 0 0 ${pageH.toFixed(2)} 0 0 cm\n/Im${i} Do\nQ\n`;
+        const contentBytes = enc.encode(contentStream);
+        startObj(cntId);
+        pushStr(`<< /Length ${contentBytes.byteLength} >>\nstream\n`);
+        pushBytes(contentBytes);
+        pushStr('endstream');
+        endObj();
+
+        startObj(pgId);
+        pushStr(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW.toFixed(2)} ${pageH.toFixed(2)}] /Resources << /XObject << /Im${i} ${imgId} 0 R >> >> /Contents ${cntId} 0 R >>`);
+        endObj();
+      }
+
+      const xrefOffset = cursor;
+      const totalObjs = 2 + n * 3;
+      pushStr(`xref\n0 ${totalObjs + 1}\n0000000000 65535 f \n`);
+      for (let i = 1; i <= totalObjs; i++) {
+        pushStr(String(offsets[i]).padStart(10, '0') + ' 00000 n \n');
+      }
+      pushStr(`trailer\n<< /Size ${totalObjs + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`);
+      return new Blob(parts, { type: 'application/pdf' });
+    }
+
+    function downloadPngDirect() {
+      if (attemptHistory.length === 0) {
+        showExportToast('עדיין אין סידורים בטבלה לשמירה.', true);
+        return;
+      }
+      playTone(523.25, 0.12, 'triangle', 0.14);
+
+      const perPage = 36;
+      const totalPages = Math.ceil(attemptHistory.length / perPage);
+      const safeName = (studentName || 'תלמיד').replace(/\s+/g, '_');
+      const safeClass = (studentClass || '').replace(/\s+/g, '_');
+
+      for (let p = 0; p < totalPages; p++) {
+        const slice = attemptHistory.slice(p * perPage, (p + 1) * perPage);
+        const canvas = renderPngReportPage(slice, p + 1, totalPages);
+        const dataUrl = canvas.toDataURL('image/png');
+        const fileName = totalPages > 1
+          ? `דוח_מנסרה_משולשת_${safeName}_${safeClass}_עמוד_${p + 1}.png`
+          : `דוח_מנסרה_משולשת_${safeName}_${safeClass}.png`;
+        const a = document.createElement('a');
+        a.href = dataUrl;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      }
+
+      showExportToast(totalPages > 1 ? `✅ נשמרו ${totalPages} תמונות PNG להורדות!` : '✅ דוח התמונה (PNG) נשמר להורדות!');
+    }
+
+    function downloadPdfDirect() {
+      if (attemptHistory.length === 0) {
+        showExportToast('עדיין אין סידורים בטבלה לשמירה.', true);
+        return;
+      }
+      playTone(523.25, 0.12, 'triangle', 0.14);
+
+      const perPage = 36;
+      const totalPages = Math.ceil(attemptHistory.length / perPage);
+      const canvases = [];
+      for (let p = 0; p < totalPages; p++) {
+        const slice = attemptHistory.slice(p * perPage, (p + 1) * perPage);
+        canvases.push(renderPngReportPage(slice, p + 1, totalPages));
+      }
+
+      try {
+        const pdfBlob = buildPdfBlobFromCanvases(canvases);
+        const url = URL.createObjectURL(pdfBlob);
+        const safeName = (studentName || 'תלמיד').replace(/\s+/g, '_');
+        const safeClass = (studentClass || '').replace(/\s+/g, '_');
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `דוח_מנסרה_משולשת_${safeName}_${safeClass}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        showExportToast('✅ קובץ ה־PDF נשמר להורדות!');
+      } catch (e) {
+        showExportToast('לא ניתן ליצור PDF כאן — נסו "שמירה כתמונה (PNG)".', true);
+      }
+    }
+
+    // -------------------------------------------------------------
+    // Student Modal & Summary Modal Helpers
+    // -------------------------------------------------------------
+    function getFormattedDateTime() {
+      const now = new Date();
+      const day = String(now.getDate()).padStart(2, '0');
+      const month = String(now.getMonth() + 1).padStart(2, '0');
+      const year = now.getFullYear();
+      const hours = String(now.getHours()).padStart(2, '0');
+      const minutes = String(now.getMinutes()).padStart(2, '0');
+      return `${day}/${month}/${year}, ${hours}:${minutes}`;
+    }
+
+    function updateStudentHeaderDisplay() {
+      const infoEl = document.getElementById('headerStudentInfo');
+      const summaryInfoEl = document.getElementById('summaryStudentDetails');
+      const displayName = studentName || 'תלמיד/ה';
+      const displayClass = studentClass ? `כיתה ${studentClass}` : '';
+      infoEl.textContent = displayClass ? `${displayName} (${displayClass})` : displayName;
+      summaryInfoEl.textContent = `תלמיד/ה: ${displayName} | כיתה: ${studentClass || '—'} | תאריך הפקה: ${getFormattedDateTime()}`;
+    }
+
+    function openSummaryModal() {
+      updateStudentHeaderDisplay();
+      renderAttemptsTables();
+      document.getElementById('summaryModal').classList.remove('hidden');
+    }
+
+    function closeSummaryModal() {
+      document.getElementById('summaryModal').classList.add('hidden');
+      setStage(1);
+      renderBoard();
+    }
+
+    // -------------------------------------------------------------
+    // Wire All Controls
+    // -------------------------------------------------------------
+    window.addEventListener('DOMContentLoaded', () => {
+      createInitialBoardState();
+      renderBoard();
+      renderAttemptsTables();
+
+      document.getElementById('studentInfoForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const nameVal = document.getElementById('studentNameInput').value.trim();
+        const classVal = document.getElementById('studentClassInput').value.trim();
+        const errEl = document.getElementById('studentFormError');
+
+        if (!nameVal || !classVal) {
+          errEl.classList.remove('hidden');
+          return;
+        }
+        errEl.classList.add('hidden');
+        studentName = nameVal;
+        studentClass = classVal;
+        updateStudentHeaderDisplay();
+        document.getElementById('studentWelcomeModal').classList.add('hidden');
+        playTone(523.25, 0.12, 'triangle', 0.14);
+      });
+
+      document.getElementById('editStudentInfoBtn').addEventListener('click', () => {
+        document.getElementById('studentNameInput').value = studentName;
+        document.getElementById('studentClassInput').value = studentClass;
+        document.getElementById('studentWelcomeModal').classList.remove('hidden');
+      });
+
+      document.getElementById('selectSquareToolBtn').addEventListener('click', () => {
+        if (appStage !== 1) setStage(1);
+        activeTool = 'S';
+        playTone(460, 0.06, 'sine', 0.08);
+        renderBoard();
+      });
+
+      document.getElementById('selectTriangleToolBtn').addEventListener('click', () => {
+        if (appStage !== 1) setStage(1);
+        activeTool = 'T';
+        playTone(540, 0.06, 'sine', 0.08);
+        renderBoard();
+      });
+
+      document.getElementById('undoBtn').addEventListener('click', () => {
+        if (placedPolys.length === 0) return;
+        if (appStage !== 1) setStage(1);
+        const removed = placedPolys.pop();
+        activeTool = removed.type;
+        playTone(300, 0.08, 'sine', 0.1);
+        renderBoard();
+      });
+
+      document.getElementById('finishArrangeBtn').addEventListener('click', () => {
+        if (!areAllFourConnected()) return;
+        const dup = checkDuplicateAttempt(placedPolys);
+        if (dup) {
+          playWrongSound();
+          renderBoard();
+          return;
+        }
+        playTone(587.33, 0.12, 'triangle', 0.14);
+        setStage(2);
+      });
+
+      document.getElementById('closeReviewModeBtn').addEventListener('click', () => {
+        playTone(350, 0.08, 'sine', 0.1);
+        closeAttemptReview();
+      });
+
+      document.getElementById('clearBoardBtn').addEventListener('click', () => {
+        if (reviewState) closeAttemptReview(1);
+        if (animFrameId) {
+          cancelAnimationFrame(animFrameId);
+          animFrameId = null;
+        }
+        createInitialBoardState();
+        playTone(280, 0.1, 'sine', 0.1);
+        setStage(1);
+      });
+
+      document.getElementById('backToEditBtn').addEventListener('click', () => {
+        playTone(350, 0.08, 'sine', 0.1);
+        setStage(1);
+      });
+
+      document.getElementById('answerYesBtn').addEventListener('click', () => {
+        handleStudentPrediction(true);
+      });
+
+      document.getElementById('answerNoBtn').addEventListener('click', () => {
+        handleStudentPrediction(false);
+      });
+
+      document.getElementById('foldSlider').addEventListener('input', (e) => {
+        if (animFrameId) {
+          cancelAnimationFrame(animFrameId);
+          animFrameId = null;
+          isAnimatingFold = false;
+        }
+        const val = parseFloat(e.target.value) / 100;
+        setFoldAngle(val);
+        renderThreeScene();
+      });
+
+      document.getElementById('replayFoldBtn').addEventListener('click', () => {
+        playTone(440, 0.1, 'sine', 0.1);
+        startFoldAnimation();
+      });
+
+      document.getElementById('modifyCurrentBtn').addEventListener('click', () => {
+        if (reviewState) {
+          closeAttemptReview(1);
+          return;
+        }
+        if (animFrameId) {
+          cancelAnimationFrame(animFrameId);
+          animFrameId = null;
+        }
+        playTone(380, 0.1, 'sine', 0.1);
+        setStage(1);
+      });
+
+      document.getElementById('newNetBtn').addEventListener('click', () => {
+        if (reviewState) closeAttemptReview(1);
+        if (animFrameId) {
+          cancelAnimationFrame(animFrameId);
+          animFrameId = null;
+        }
+        createInitialBoardState();
+        playTone(523.25, 0.1, 'sine', 0.12);
+        setStage(1);
+      });
+
+      // Open Finish Check / Confirmation Modal ("סיימתי, תודה!")
+      function handleFinishClick() {
+        playTone(587.33, 0.12, 'triangle', 0.14);
+        const discovered = attemptHistory.length;
+        const confirmModal = document.getElementById('confirmFinishModal');
+        const iconEl = document.getElementById('confirmModalIcon');
+        const titleEl = document.getElementById('confirmModalTitle');
+        const bodyEl = document.getElementById('confirmModalBody');
+        const keepBtn = document.getElementById('confirmKeepSearchingBtn');
+        const finishAnywayBtn = document.getElementById('confirmFinishAnywayBtn');
+
+        if (discovered >= TOTAL_UNIQUE_NETS) {
+          iconEl.className = 'w-16 h-16 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-3xl mx-auto mb-4 shadow-sm';
+          iconEl.textContent = '🏆';
+          titleEl.textContent = 'כל הכבוד! בדקתם את כל הסידורים!';
+          bodyEl.innerHTML = 'מדהים! הצלחתם לבדוק את כל 73 הסידורים האפשריים של 3 ריבועים ו־2 משולשים (ומתוכם 9 פריסות של מנסרה משולשת). לחצו לצפייה בתוצאות ושמירת הדוח.';
+          keepBtn.classList.add('hidden');
+          finishAnywayBtn.className = 'w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm transition';
+          finishAnywayBtn.textContent = 'צפייה בתוצאות ושמירת הדוח 📥';
+        } else {
+          iconEl.className = 'w-16 h-16 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center text-3xl mx-auto mb-4 shadow-sm';
+          iconEl.textContent = '💡';
+          titleEl.textContent = 'יש עדיין סידורים נוספים לבדוק!';
+          bodyEl.innerHTML = `בדקתם בינתיים <strong class="text-indigo-600 font-extrabold">${discovered}</strong> סידורים שונים (מתוכם <strong>${validNetsDiscovered}</strong> פריסות שנסגרות למנסרה משולשת ו־<strong>${invalidNetsDiscovered}</strong> שאינם נסגרים).<br/>יש עדיין סידורים נוספים שטרם בדקתם!`;
+          keepBtn.classList.remove('hidden');
+          keepBtn.textContent = 'אני רוצה לנסות עוד 🔍';
+          finishAnywayBtn.className = 'w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition';
+          finishAnywayBtn.textContent = 'סיום ושמירת תוצאות 📥';
+        }
+        confirmModal.classList.remove('hidden');
+      }
+
+      document.getElementById('finishAllAttemptsBtn').addEventListener('click', handleFinishClick);
+      document.getElementById('openSummaryFromTableBtn').addEventListener('click', handleFinishClick);
+
+      document.getElementById('confirmKeepSearchingBtn').addEventListener('click', () => {
+        document.getElementById('confirmFinishModal').classList.add('hidden');
+      });
+
+      document.getElementById('confirmFinishAnywayBtn').addEventListener('click', () => {
+        document.getElementById('confirmFinishModal').classList.add('hidden');
+        openSummaryModal();
+      });
+
+      document.getElementById('closeSummaryModalBtn').addEventListener('click', () => {
+        closeSummaryModal();
+      });
+
+      document.getElementById('continueTryingBtn').addEventListener('click', () => {
+        closeSummaryModal();
+      });
+
+      document.getElementById('downloadPngReportBtn').addEventListener('click', downloadPngDirect);
+      document.getElementById('printSummaryBtn').addEventListener('click', downloadPdfDirect);
+
+      // Reset Safety-Net Confirmation Modal
+      document.getElementById('newStudentResetBtn').addEventListener('click', () => {
+        playTone(300, 0.08, 'sine', 0.1);
+        document.getElementById('confirmResetModal').classList.remove('hidden');
+      });
+
+      document.getElementById('cancelResetBtn').addEventListener('click', () => {
+        document.getElementById('confirmResetModal').classList.add('hidden');
+      });
+
+      document.getElementById('confirmResetYesBtn').addEventListener('click', () => {
+        document.getElementById('confirmResetModal').classList.add('hidden');
+        if (reviewState) closeAttemptReview(1);
+        if (animFrameId) {
+          cancelAnimationFrame(animFrameId);
+          animFrameId = null;
+        }
+        createInitialBoardState();
+        attemptHistory = [];
+        correctPredictions = 0;
+        wrongPredictions = 0;
+        totalPredictions = 0;
+        validNetsDiscovered = 0;
+        invalidNetsDiscovered = 0;
+        studentName = '';
+        studentClass = '';
+        document.getElementById('studentNameInput').value = '';
+        document.getElementById('studentClassInput').value = '';
+        const toastEl = document.getElementById('printFallbackNotice');
+        if (toastEl) toastEl.classList.add('hidden');
+        closeSummaryModal();
+        setStage(1);
+        renderAttemptsTables();
+        document.getElementById('studentWelcomeModal').classList.remove('hidden');
+      });
+
+      document.getElementById('muteBtn').addEventListener('click', () => {
+        isMuted = !isMuted;
+        document.getElementById('muteIcon').textContent = isMuted ? '🔇' : '🔊';
+      });
+    });
+  </script>
+</body>
+</html>
